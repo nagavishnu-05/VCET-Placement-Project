@@ -25,7 +25,9 @@ import {
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement);
 
-const API_BASE = "https://vcetplacement.onrender.com/api/student-portal";
+import { API_BASE_URL } from "../../config/api";
+
+const API_BASE = `${API_BASE_URL}/api/student-portal`;
 
 const PlacementJourney = () => {
     const [progress, setProgress] = useState(null);
@@ -180,8 +182,15 @@ const PlacementJourney = () => {
 
             {/* Companies List */}
             <div className="sj-companies">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem' }}>
-                    <h3 className="sj-companies-title" style={{ margin: 0, fontSize: '1.5rem' }}>Companies Attended ({companies.length})</h3>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+                    <h3 className="sj-companies-title" style={{ margin: 0, fontSize: '1.5rem' }}>
+                        Companies Attended ({companies.length})
+                        {typeof summary.totalOffers === "number" && (
+                            <span style={{ marginLeft: '0.75rem', fontSize: '0.9rem', fontWeight: 600, background: 'rgba(59, 130, 246, 0.2)', color: '#dbeafe', border: '1px solid rgba(147, 197, 253, 0.4)', borderRadius: '9999px', padding: '0.2rem 0.75rem' }}>
+                                Offers: {summary.totalOffers}
+                            </span>
+                        )}
+                    </h3>
                     <button className="sj-stats-btn" onClick={() => setShowStats(true)}>
                         <FaChartBar /> View Performance Stats
                     </button>
@@ -201,7 +210,8 @@ const PlacementJourney = () => {
                                         <h4 className="sj-company-name">{item.companyName}</h4>
                                     </div>
                                     <span className="sj-company-pos">
-                                        {item.position}
+                                        {item.roleTitle || item.position}
+                                        {item.ctc ? ` • ${item.ctc}` : ""}
                                         {item.role && ` — ${item.role}`}
                                     </span>
 

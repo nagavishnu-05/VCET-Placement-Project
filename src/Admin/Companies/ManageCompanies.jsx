@@ -19,6 +19,8 @@ import StudentRoundsPopup from "./components/StudentRoundsPopup";
 import AddCompanyForm from "./components/AddCompanyForm";
 import StudentSelectionModal from "./components/StudentSelectionModal";
 import Loader from "../../components/Loader";
+import StudentDetailsPopup from "../components/StudentDetailsPopup";
+import { API_BASE_URL, getAdminAuthHeaders, clearAdminSession } from "../../config/api";
 
 // Register ChartJS components
 ChartJS.register(
@@ -46,6 +48,10 @@ const ManageCompanies = () => {
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [showStudentPopup, setShowStudentPopup] = useState(false);
   const [showRoundInsights, setShowRoundInsights] = useState(false);
+  const [editingCompany, setEditingCompany] = useState(null);
+  const [isSavingCompany, setIsSavingCompany] = useState(false);
+  const [recruitmentFilter, setRecruitmentFilter] = useState("ALL");
+  const [detailStudent, setDetailStudent] = useState(null);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showCompanyAnalytics, setShowCompanyAnalytics] = useState(false);
   const [selectedAnalyticsCompany, setSelectedAnalyticsCompany] = useState(null);
@@ -60,7 +66,7 @@ const ManageCompanies = () => {
   console.log(year);
   console.log(batch);
   const handleLogout = () => {
-    localStorage.removeItem("isAdminLoggedIn");
+    clearAdminSession();
     window.location.href = "/";
   };
   const [reloadTrigger, setReloadTrigger] = useState(false);
@@ -91,7 +97,7 @@ const ManageCompanies = () => {
     console.log(`Fetching stats for company ${companyId}`); // Debug log
     try {
       const res = await axios.get(
-        `https://vcetplacement.onrender.com/api/shortlist/getshortlist/${year}/${companyId}`
+        `${API_BASE_URL}/api/shortlist/getshortlist/${year}/${companyId}`
       );
 
       console.log(`Raw data for company ${companyId}:`, res.data); // Debug log
@@ -189,6 +195,9 @@ const ManageCompanies = () => {
       name: formDataObj.get("name"),
       description: formDataObj.get("description"),
       position: formDataObj.get("position"),
+      recruitmentType: formDataObj.get("recruitmentType") || null,
+      ctc: formDataObj.get("ctc") || null,
+      jobLocation: formDataObj.get("jobLocation") || null,
       tenth: formDataObj.get("tenth"),
       twelfth: formDataObj.get("twelfth"),
       diploma: formDataObj.get("diploma"),
@@ -204,7 +213,7 @@ const ManageCompanies = () => {
 
     try {
       const [studentsRes, finalPlacedList] = await Promise.all([
-        axios.get(`https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${year}`),
+        axios.get(`${API_BASE_URL}/api/student/getStudentInfo?year=${year}`),
         fetchFinalSelectedStudents(year)
       ]);
 
@@ -274,7 +283,7 @@ const ManageCompanies = () => {
       setIsDataLoading(true);
       try {
         const res = await axios.get(
-          `https://vcetplacement.onrender.com/api/company/ShowAllcompanies?year=${year}`
+          `${API_BASE_URL}/api/company/ShowAllcompanies?year=${year}`
         );
         setCompanies(res.data);
         console.log("User data fetched:", res.data);
@@ -388,7 +397,7 @@ const ManageCompanies = () => {
   const fetchFinalSelectedStudents = async (year) => {
     try {
       console.log("🔍 Fetching final selected students for year:", year);
-      const response = await axios.get(`https://vcetplacement.onrender.com/api/shortlist/final-selected-students/${year}`);
+      const response = await axios.get(`${API_BASE_URL}/api/shortlist/final-selected-students/${year}`);
       console.log("✅ Final Selected Students Response:", response);
       console.log("✅ Final Selected Students Data:", response.data);
       // The API returns an object with a 'results' property containing the array
@@ -449,7 +458,7 @@ const ManageCompanies = () => {
   const generatePlacedStudentsMessage = async () => {
     try {
       // Fetch final companies for the year
-      const response = await axios.get(`https://vcetplacement.onrender.com/api/finalcompany/get-final-company-for-a-student?year=${year}`);
+      const response = await axios.get(`${API_BASE_URL}/api/finalcompany/get-final-company-for-a-student?year=${year}`);
       const finalSelectedStudents = response.data || [];
       const greeting = getGreeting();
 
@@ -461,7 +470,7 @@ const ManageCompanies = () => {
       let studentDetails = studentInformationsDetail;
       if (!studentDetails || studentDetails.length === 0) {
         try {
-          const res = await axios.get(`https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${year}`);
+          const res = await axios.get(`${API_BASE_URL}/api/student/getStudentInfo?year=${year}`);
           studentDetails = res.data;
           setStudentInformationDetail(studentDetails); // Optionally update state
         } catch (e) {
@@ -580,7 +589,7 @@ const ManageCompanies = () => {
       const greeting = getGreeting();
 
       // Fetch placed students from the API
-      const response = await axios.get(`https://vcetplacement.onrender.com/api/shortlist/placed-students?year=${year}`);
+      const response = await axios.get(`${API_BASE_URL}/api/shortlist/placed-students?year=${year}`);
       const placedStudentsData = response.data || [];
 
       if (!placedStudentsData || placedStudentsData.length === 0) {
@@ -591,7 +600,7 @@ const ManageCompanies = () => {
       let studentDetails = studentInformationsDetail;
       if (!studentDetails || studentDetails.length === 0) {
         try {
-          const res = await axios.get(`https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${year}`);
+          const res = await axios.get(`${API_BASE_URL}/api/student/getStudentInfo?year=${year}`);
           studentDetails = res.data;
           setStudentInformationDetail(studentDetails);
         } catch (e) {
@@ -727,6 +736,43 @@ const ManageCompanies = () => {
     }
   };
 
+  const handleEditCompany = (company) => {
+    setEditingCompany(company);
+    setShowForm(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCompany(null);
+    setShowForm(false);
+  };
+
+  const handleUpdateCompany = async (companyId, updatedFields) => {
+    if (isSavingCompany) return;
+    setIsSavingCompany(true);
+    try {
+      const res = await axios.put(
+        `${API_BASE_URL}/api/company/updatecompany/${companyId}?year=${year}`,
+        updatedFields,
+        { headers: getAdminAuthHeaders() }
+      );
+      const savedCompany = res.data;
+      setCompanies((prev) =>
+        prev.map((c) => (c._id === savedCompany._id ? savedCompany : c))
+      );
+      setSelectedCompany((prev) =>
+        prev && prev._id === savedCompany._id ? savedCompany : prev
+      );
+      toast.success("Company updated successfully");
+      setEditingCompany(null);
+      setShowForm(false);
+    } catch (error) {
+      const msg = error.response?.data?.error || "Failed to update company";
+      toast.error(msg);
+    } finally {
+      setIsSavingCompany(false);
+    }
+  };
+
   const handleDeleteCompany = async (companyId) => {
     const company = companies.find(c => c._id === companyId);
     setDeleteConfirm({ show: true, companyId, companyName: company?.name || "this company" });
@@ -737,11 +783,13 @@ const ManageCompanies = () => {
     try {
       setIsLoading(true);
       const shortlistRes = await axios.delete(
-        `https://vcetplacement.onrender.com/api/shortlist/deleteshortlist/${year}/${companyId}`
+        `${API_BASE_URL}/api/shortlist/deleteshortlist/${year}/${companyId}`,
+        { headers: getAdminAuthHeaders() }
       );
       console.log("Shortlist delete:", shortlistRes.data);
       const companyRes = await axios.delete(
-        `https://vcetplacement.onrender.com/api/company/deletecompany/${companyId}?year=${year}`
+        `${API_BASE_URL}/api/company/deletecompany/${companyId}?year=${year}`,
+        { headers: getAdminAuthHeaders() }
       );
       console.log("Company delete:", companyRes.data);
       toast.success("Company deleted successfully");
@@ -765,7 +813,7 @@ const ManageCompanies = () => {
       setIsDataLoading(true);
       try {
         const res = await axios.get(
-          `https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${year}`
+          `${API_BASE_URL}/api/student/getStudentInfo?year=${year}`
         );
         setStudentInformationDetail(res.data);
       } catch (e) {
@@ -786,7 +834,7 @@ const ManageCompanies = () => {
       const fetchEligibleStudents = async () => {
         try {
           const [studentsRes, finalPlacedList] = await Promise.all([
-            axios.get(`https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${modalYear}`),
+            axios.get(`${API_BASE_URL}/api/student/getStudentInfo?year=${modalYear}`),
             fetchFinalSelectedStudents(modalYear)
           ]);
 
@@ -871,7 +919,7 @@ const ManageCompanies = () => {
         new Date().getFullYear();
 
       const res = await axios.get(
-        `https://vcetplacement.onrender.com/api/shortlist/getshortlist/${year}/${company._id}`
+        `${API_BASE_URL}/api/shortlist/getshortlist/${year}/${company._id}`
       );
 
       const shortlistedData = res.data;
@@ -891,6 +939,8 @@ const ManageCompanies = () => {
           id: student._id,
           regNo: student.studentRegisterNumber,
           name: student.studentName,
+          roleId: entry.roleId || null,
+          roleTitle: entry.roleTitle || null,
           rounds: {
             [company._id]: roundsData,
           },
@@ -1003,6 +1053,8 @@ const ManageCompanies = () => {
         return {
           studentId: student.id || student._id,
           companyId: selectedCompany._id,
+          roleId: student.roleId || null,
+          roleTitle: student.roleTitle || null,
           rounds: roundBooleanMap,
           finalResult,
           studentRole: selectedRoles[student.id || student._id]?.[selectedCompany._id] || null
@@ -1011,11 +1063,12 @@ const ManageCompanies = () => {
       console.log("🟩 UPDATES (Final Payload to API):", JSON.parse(JSON.stringify(updates)));
 
       const response = await axios.put(
-        "https://vcetplacement.onrender.com/api/shortlist/update-rounds",
+        `${API_BASE_URL}/api/shortlist/update-rounds`,
         {
           year,
           updates,
-        }
+        },
+        { headers: getAdminAuthHeaders() }
       );
       if (response.data && response.data.error) {
         throw new Error(response.data.error);
@@ -1032,7 +1085,7 @@ const ManageCompanies = () => {
               let isAlreadyPlaced = false;
               try {
                 const checkRes = await axios.get(
-                  `https://vcetplacement.onrender.com/api/finalcompany/getstudent-individual-final-company/${studentId}?year=${year}`
+                  `${API_BASE_URL}/api/finalcompany/getstudent-individual-final-company/${studentId}?year=${year}`
                 );
                 if (checkRes.data && checkRes.data.companyId) {
                   isAlreadyPlaced = true;
@@ -1047,11 +1100,12 @@ const ManageCompanies = () => {
               if (!isAlreadyPlaced) {
                 console.log(`Auto-selecting student ${studentId} for ${selectedCompany.name}`);
                 await axios.post(
-                  `https://vcetplacement.onrender.com/api/finalcompany/set-company-as-final?year=${year}`,
+                  `${API_BASE_URL}/api/finalcompany/set-company-as-final?year=${year}`,
                   {
                     studentId: studentId,
                     companyId: selectedCompany._id,
-                  }
+                  },
+                  { headers: getAdminAuthHeaders() }
                 );
               } else {
                 console.log(`Student ${studentId} already placed. Skipping.`);
@@ -1128,7 +1182,12 @@ const ManageCompanies = () => {
             showStudentPopup={showStudentPopup}
             companySearchQuery={companySearchQuery}
             setCompanySearchQuery={setCompanySearchQuery}
-            setShowForm={setShowForm}
+            recruitmentFilter={recruitmentFilter}
+            setRecruitmentFilter={setRecruitmentFilter}
+            setShowForm={(open) => {
+              if (open) setEditingCompany(null);
+              setShowForm(open);
+            }}
             setShowRoundInsights={setShowRoundInsights}
             handleLogout={handleLogout}
           />
@@ -1137,28 +1196,54 @@ const ManageCompanies = () => {
           {/* Content Area */}
           <div className="admin-dashboard-content">
             <div className="admin-companies-list">
-              {companies.length === 0 ? (
-                <div className="admin-no-data">
-                  <FaBuilding className="admin-excel-icon large" />
-                  <h3>No Companies Added</h3>
-                  <p>Click "Add Company" to add new companies</p>
-                </div>
-              ) : (
-                <div className="admin-companies-grid">
-                  {companies
-                    .filter(company =>
-                      company.name.toLowerCase().includes(companySearchQuery.toLowerCase())
-                    )
-                    .map((company) => (
+              {(() => {
+                const filteredCompanies = companies.filter((company) => {
+                  const matchesSearch = company.name
+                    .toLowerCase()
+                    .includes(companySearchQuery.toLowerCase());
+                  const cType =
+                    company.recruitmentType === "Off Campus"
+                      ? "Off Campus"
+                      : "On Campus";
+                  const matchesType =
+                    recruitmentFilter === "ALL" || cType === recruitmentFilter;
+                  return matchesSearch && matchesType;
+                });
+
+                if (companies.length === 0) {
+                  return (
+                    <div className="admin-no-data">
+                      <FaBuilding className="admin-excel-icon large" />
+                      <h3>No Companies Added</h3>
+                      <p>Click "Add Company" to add new companies</p>
+                    </div>
+                  );
+                }
+
+                if (filteredCompanies.length === 0) {
+                  return (
+                    <div className="admin-no-data">
+                      <FaBuilding className="admin-excel-icon large" />
+                      <h3>No Matching Companies</h3>
+                      <p>Try adjusting your search or recruitment type filter</p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="admin-companies-grid">
+                    {filteredCompanies.map((company) => (
                       <CompanyCard
                         key={company._id}
                         company={company}
                         handleCompanyClick={handleCompanyClick}
+                        handleEditCompany={handleEditCompany}
                         handleDeleteCompany={handleDeleteCompany}
                       />
                     ))}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -1201,13 +1286,29 @@ const ManageCompanies = () => {
         handleFinalStatusToggle={handleFinalStatusToggle}
         handleFinalStatusChange={handleFinalStatusChange}
         calculateFinalStatus={calculateFinalStatus}
+        onViewStudentDetails={(stu) => setDetailStudent(stu)}
+      />
+
+      <StudentDetailsPopup
+        isOpen={!!detailStudent}
+        onClose={() => setDetailStudent(null)}
+        studentId={detailStudent?._id || null}
+        initialStudent={detailStudent}
+        year={year}
       />
 
       <AddCompanyForm
         showForm={showForm}
-        setShowForm={setShowForm}
+        setShowForm={(open) => {
+          setShowForm(open);
+          if (!open) setEditingCompany(null);
+        }}
         handleSubmit={handleSubmit}
         companies={companies}
+        editingCompany={editingCompany}
+        onSaveEdit={handleUpdateCompany}
+        onCancelEdit={handleCancelEdit}
+        isSaving={isSavingCompany}
       />
 
       <StudentSelectionModal

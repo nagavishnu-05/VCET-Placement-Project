@@ -9,70 +9,64 @@ const StudentRoundsModal = ({
   handleOfferSelection = () => {},
   studentView = null,
 }) => {
-  // Local state for toggling between Text View and Dropdown
   const [isEditing, setIsEditing] = useState(false);
 
-  // --- HELPER: Identify companies where the student is 'Selected' ---
-  const getSelectedCompanies = (companiesData = []) => {
+  // --- HELPER: Eligible selected offer entries (authoritative rule: finalResult === true || "Selected") ---
+  const getEligibleOfferEntries = (companiesData = []) => {
     if (!Array.isArray(companiesData)) return [];
 
+    const seen = new Set();
     return companiesData
       .filter((companyData) => companyData && companyData.companyId)
-      .map((companyData) => {
+      .filter((companyData) => {
+        const finalResult = companyData.finalResult;
+        if (!(finalResult === true || finalResult === "Selected")) return false;
         const company = companies.find(
           (comp) => comp && comp._id === companyData.companyId
         );
-        if (!company || !company.name) return null;
+        if (!company || !company.name) return false;
+        const key = `${companyData.companyId}::${companyData.roleId || "legacy"}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  };
 
-        // Check if the Final Status is strictly true or "Selected"
-        const finalResult = companyData.finalResult;
-        if (finalResult === true || finalResult === "Selected") {
-          return {
-            companyId: companyData.companyId,
-            companyName: company.name,
-          };
-        }
-        return null;
+  // --- HELPER: Unique companies for the existing Selected Offer dropdown ---
+  const getSelectedCompanies = (companiesData = []) => {
+    const seen = new Set();
+    return getEligibleOfferEntries(companiesData)
+      .map((companyData) => {
+        if (seen.has(companyData.companyId)) return null;
+        seen.add(companyData.companyId);
+        const company = companies.find((comp) => comp && comp._id === companyData.companyId);
+        return company ? { companyId: companyData.companyId, companyName: company.name } : null;
       })
       .filter(Boolean);
   };
 
-  // --- EFFECT: Auto-Update DB/Dropdown when Rounds Update ---
   useEffect(() => {
-    // Ensure the modal is open and valid student data exists
     if (showRoundDetails && studentView && studentView.studentId) {
-      
-      // 1. Calculate eligible companies based on the LATEST studentView data
       const eligibleCompanies = getSelectedCompanies(studentView.companies);
-
-      // 2. Logic: If there is EXACTLY ONE eligible company
       if (eligibleCompanies.length === 1) {
         const singleCompanyId = eligibleCompanies[0].companyId;
-        
-        // 3. Get the currently saved offer from the DB/State
         const currentSavedOffer = selectedOffers[studentView.studentId];
-
-        // 4. If the saved offer is NOT this company, update it immediately.
         if (currentSavedOffer !== singleCompanyId) {
-          console.log(
-            `Final status updated to Selected for ${eligibleCompanies[0].companyName}. Auto-saving to DB.`
-          );
           handleOfferSelection(studentView.studentId, singleCompanyId);
         }
       }
-      
-      // Always ensure we are in view mode when data refreshes
       setIsEditing(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showRoundDetails, studentView, selectedOffers]); 
-  // ^ Dependency on 'studentView' ensures this runs immediately when rounds/final status change.
+  }, [showRoundDetails, studentView, selectedOffers]);
 
   if (!showRoundDetails || !studentView || !studentView.studentId) {
     return null;
   }
 
-  // --- DISPLAY LOGIC ---
+  const eligibleCompanies = getSelectedCompanies(studentView.companies);
+  const offersCount = getEligibleOfferEntries(studentView.companies).length;
+
   const currentSelectedCompanyId = selectedOffers[studentView.studentId];
   const currentSelectedCompany = companies.find(
     (c) => c._id === currentSelectedCompanyId
@@ -91,12 +85,26 @@ const StudentRoundsModal = ({
           </h2>
 
           <div className="student-rounds-header-actions">
-            {/* Show Selection Box if student is selected in at least 1 company */}
-            {getSelectedCompanies(studentView.companies).length > 0 && (
+            {eligibleCompanies.length > 0 && (
               <div
                 className="offer-selection-container"
-                style={{ display: "flex", alignItems: "center", gap: "10px" }}
+                style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}
               >
+                <span
+                  style={{
+                    background: "#dbeafe",
+                    color: "#1e40af",
+                    border: "1px solid #93c5fd",
+                    borderRadius: "9999px",
+                    padding: "2px 10px",
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Offers: {offersCount}
+                </span>
+
                 <label
                   htmlFor="offer-select"
                   className="offer-label"
@@ -106,7 +114,6 @@ const StudentRoundsModal = ({
                 </label>
 
                 {isEditing ? (
-                  /* --- EDIT MODE --- */
                   <select
                     id="offer-select"
                     className="offer-dropdown"
@@ -121,16 +128,13 @@ const StudentRoundsModal = ({
                     style={{ padding: "5px", borderRadius: "4px" }}
                   >
                     <option value="">Select Company</option>
-                    {getSelectedCompanies(studentView.companies).map(
-                      ({ companyId, companyName }) => (
-                        <option key={companyId} value={companyId}>
-                          {companyName}
-                        </option>
-                      )
-                    )}
+                    {eligibleCompanies.map(({ companyId, companyName }) => (
+                      <option key={companyId} value={companyId}>
+                        {companyName}
+                      </option>
+                    ))}
                   </select>
                 ) : (
-                  /* --- VIEW MODE --- */
                   <>
                     <span
                       style={{
@@ -176,7 +180,6 @@ const StudentRoundsModal = ({
           studentView.companies.length > 0 ? (
             <div className="company-rounds-grid">
               {studentView.companies.map((companyData) => {
-                console.log("🔍 FULL DATA for " + companyData.companyName, JSON.stringify(companyData));
                 if (!companyData || !companyData.companyId) return null;
                 const company = companies.find(
                   (c) => c && c._id === companyData.companyId
@@ -184,36 +187,48 @@ const StudentRoundsModal = ({
                 if (!company) return null;
 
                 const companyId = companyData.companyId;
+                const cardKey = `${companyId}-${companyData.roleId || "legacy"}`;
                 const rounds = companyData.rounds || {};
                 const finalResult = companyData.finalResult;
-                const studentRole= companyData.studentRole;
+                const studentRole = companyData.studentRole;
 
                 return (
-                  <div key={companyId} className="company-round-card">
+                  <div key={cardKey} className="company-round-card">
                     <div
                       style={{
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
+                        gap: "0.5rem",
                       }}
                     >
-                      <h3 className="company-name">{company.name}</h3>
-
-                      {finalResult === true && studentRole && (
-                          <div
-                            className="role-badge"
-                            style={{
-                              backgroundColor: "#10b981",
-                              color: "white",
-                              padding: "4px 8px",
-                              borderRadius: "4px",
-                              fontSize: "0.875rem",
-                              fontWeight: "600",
-                            }}
-                          >
-                            {studentRole}
+                      <div>
+                        <h3 className="company-name" style={{ marginBottom: 0 }}>
+                          {company.name}
+                        </h3>
+                        {companyData.roleTitle && (
+                          <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>
+                            {companyData.roleTitle}
+                            {companyData.ctc ? ` • ${companyData.ctc}` : ""}
                           </div>
                         )}
+                      </div>
+
+                      {finalResult === true && studentRole && (
+                        <div
+                          className="role-badge"
+                          style={{
+                            backgroundColor: "#10b981",
+                            color: "white",
+                            padding: "4px 8px",
+                            borderRadius: "4px",
+                            fontSize: "0.875rem",
+                            fontWeight: "600",
+                          }}
+                        >
+                          {studentRole}
+                        </div>
+                      )}
                     </div>
 
                     <div className="rounds-container">

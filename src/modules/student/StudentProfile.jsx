@@ -3,7 +3,9 @@ import axios from "axios";
 import StudentLayout from "./StudentLayout";
 import { FaUser, FaEnvelope, FaPhone, FaGraduationCap, FaIdCard, FaBirthdayCake, FaBookOpen, FaCodeBranch } from "react-icons/fa";
 
-const API_BASE = "https://vcetplacement.onrender.com/api/student-portal";
+import { API_BASE_URL } from "../../config/api";
+
+const API_BASE = `${API_BASE_URL}/api/student-portal`;
 
 const StudentProfile = () => {
     const [profile, setProfile] = useState(null);

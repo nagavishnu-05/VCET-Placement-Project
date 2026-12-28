@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Head from 'next/head';
 import Vcet from "./assets/VCET Logo.jpg";
 // import { disableDevTools } from "./utils/disableDevTools";
@@ -7,6 +7,7 @@ import { FaUser, FaLock, FaUserShield, FaGraduationCap } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import Loader from "./components/Loader";
 import AboutUsModal from "./components/AboutUsModal";
+import { API_BASE_URL } from "./config/api";
 import "./styles/Dashboard.css";
 
 function Dashboard() {
@@ -35,7 +36,7 @@ function Dashboard() {
     e.preventDefault();
     setIsLoading(true);
     try {
-      const res = await fetch('https://vcetplacement.onrender.com/api/auth/login', {
+      const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ registerNumber, dob: formatDobForAPI(dob), year })
@@ -49,7 +50,7 @@ function Dashboard() {
       } else {
         alert(data?.message || 'Invalid credentials');
       }
-    } catch (err) {
+    } catch {
       alert('Unable to reach server. Please try again.');
     } finally {
       setIsLoading(false);
@@ -63,7 +64,7 @@ function Dashboard() {
     const adminId = e.target.elements.adminId.value;
     const password = e.target.elements.password.value;
     try {
-      const res = await fetch('https://vcetplacement.onrender.com/api/admin/login', {
+      const res = await fetch(`${API_BASE_URL}/api/admin/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ adminId, password })
@@ -72,11 +73,13 @@ function Dashboard() {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) {
         localStorage.setItem("isAdminLoggedIn", "true");
+        if (data.token) localStorage.setItem("adminToken", data.token);
+        if (data.adminId) localStorage.setItem("adminId", data.adminId);
         navigate("/AdminDashboard");
       } else {
         alert(data?.error || 'Invalid Admin ID or Password');
       }
-    } catch (error) {
+    } catch {
       alert('Unable to reach server. Please try again.');
     } finally {
       setIsLoading(false);

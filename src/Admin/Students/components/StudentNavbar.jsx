@@ -3,16 +3,11 @@ import { Link } from "react-router-dom";
 import {
   FaBuilding,
   FaSignOutAlt,
-  FaUsers,
-  FaSearch,
-  FaFileExcel
+  FaUsers
 } from "react-icons/fa";
 
 const StudentNavbar = ({
   batch,
-  searchQuery,
-  setSearchQuery,
-  handleExportAllStudents,
   handleLogout
 }) => {
   return (

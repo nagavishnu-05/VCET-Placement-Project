@@ -1,6 +1,7 @@
 import React from "react";
 import { FaTimes, FaSearch } from "react-icons/fa";
 import axios from "axios";
+import { API_BASE_URL, getAdminAuthHeaders } from "../../../config/api";
 
 const StudentSelectionModal = ({
   showStudentSelect,
@@ -30,8 +31,9 @@ const StudentSelectionModal = ({
   const handleAddCompany = async () => {
     try {
       const companyRes = await axios.post(
-        `https://vcetplacement.onrender.com/api/company/addcompany?year=${year}`,
-        formData
+        `${API_BASE_URL}/api/company/addcompany?year=${year}`,
+        formData,
+        { headers: getAdminAuthHeaders() }
       );
 
       console.log("Company added successfully:", companyRes.data);
@@ -44,12 +46,13 @@ const StudentSelectionModal = ({
       console.log(selectedStudents);
       try {
         const shortlistRes = await axios.post(
-          "https://vcetplacement.onrender.com/api/shortlist/addshortlist",
+          `${API_BASE_URL}/api/shortlist/addshortlist`,
           {
             year: year,
             companyId: companyId,
             studentIds: selectedStudents
-          }
+          },
+          { headers: getAdminAuthHeaders() }
         );
         console.log("Shortlist added:", shortlistRes.data);
 
@@ -65,17 +68,18 @@ const StudentSelectionModal = ({
             companyId: companyId,
             rounds: roundBooleanMap,
             finalResult: false,
-            role: null,
+            studentRole: null,
           };
         });
 
         try {
           await axios.put(
-            "https://vcetplacement.onrender.com/api/shortlist/update-rounds",
+            `${API_BASE_URL}/api/shortlist/update-rounds`,
             {
               year,
               updates,
-            }
+            },
+            { headers: getAdminAuthHeaders() }
           );
           console.log("Rounds initialized successfully");
         } catch (updateError) {

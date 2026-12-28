@@ -15,6 +15,7 @@ import axios from "axios";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Loader from './components/Loader';
+import { API_BASE_URL, getAdminAuthHeaders, clearAdminSession } from './config/api';
 
 const AdminDashboard = () => {
   // useEffect(() => {
@@ -26,7 +27,6 @@ const AdminDashboard = () => {
   const [startYear, setStartYear] = useState("");
   const [endYear, setEndYear] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [studentDetails, setStudentsDetails] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const [databases, setDatabases] = useState([]);
@@ -34,7 +34,7 @@ const AdminDashboard = () => {
   const fetchDB = async () => {
     setIsLoading(true);
     try {
-      const res = await axios.get("https://vcetplacement.onrender.com/databases");
+      const res = await axios.get(`${API_BASE_URL}/databases`);
       setDatabases(res.data);
     } catch (err) {
       console.error("Error fetching databases:", err);
@@ -48,7 +48,7 @@ const AdminDashboard = () => {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("isAdminLoggedIn");
+    clearAdminSession();
     window.location.href = "/";
   };
 
@@ -59,14 +59,13 @@ const AdminDashboard = () => {
     formData.append("year", endYear);
 
     try {
-      const res = await axios.post(
-        "https://vcetplacement.onrender.com/api/student/upload",
+      await axios.post(
+        `${API_BASE_URL}/api/student/upload`,
         formData,
         {
-          headers: { "Content-Type": "multipart/form-data" },
+          headers: { "Content-Type": "multipart/form-data", ...getAdminAuthHeaders() },
         }
       );
-      setStudentsDetails(res.data.students);
       toast('Rounds Update Successfully', {
         position: "top-right",
         autoClose: 3000,
@@ -114,7 +113,7 @@ const AdminDashboard = () => {
     setIsLoading(true);
     try {
       const res = await axios.get(
-        `https://vcetplacement.onrender.com/getdbprevious?year=${batch.endYear}`
+        `${API_BASE_URL}/getdbprevious?year=${batch.endYear}`
       );
       const data = res.data;
       console.log(data.collections);
@@ -125,22 +124,6 @@ const AdminDashboard = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleAddBatch = () => {
-    if (!startYear || !endYear) {
-      toast.error("Please enter both start and end years");
-      return;
-    }
-    // Check if batch already exists
-    const exists = databases.some(db => db.startYear === startYear && db.endYear === endYear);
-    if (exists) {
-      toast.error("This batch already exists");
-      return;
-    }
-    // Since there's no direct "Add Batch" API without Excel, 
-    // we'll guide the user to upload Excel which actually creates the batch.
-    toast.info("Please import an Excel file to create this batch");
   };
 
   return (

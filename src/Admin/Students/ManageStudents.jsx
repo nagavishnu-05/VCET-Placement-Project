@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -9,7 +9,9 @@ import CollegeHeader from "../Companies/components/CollegeHeader";
 import StudentNavbar from "./components/StudentNavbar";
 import StudentTable from "./components/StudentTable";
 import StudentRoundsModal from "./components/StudentRoundsModal";
+import StudentDetailsPopup from "../components/StudentDetailsPopup";
 import Loader from "../../components/Loader";
+import { API_BASE_URL, getAdminAuthHeaders, clearAdminSession } from "../../config/api";
 
 import "../../styles/ManageStudents.css";
 
@@ -22,6 +24,7 @@ const ManageStudents = () => {
   const overallExportFileName = `${String(batchStartYear).slice(-2)}-${String(year).slice(-2)}-Overall-Placement-Stats.xlsx`;
 
   const [showRoundDetails, setShowRoundDetails] = useState(false);
+  const [detailStudent, setDetailStudent] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [studentInformationsDetail, setStudentInformationDetail] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -31,9 +34,10 @@ const ManageStudents = () => {
     companies: [],
   });
   const [isLoading, setIsLoading] = useState(false); // Added Loading State
+  const activeRoundsRequestRef = useRef(0);
 
   const handleLogout = () => {
-    localStorage.removeItem("isAdminLoggedIn");
+    clearAdminSession();
     window.location.href = "/";
   };
 
@@ -43,7 +47,7 @@ const ManageStudents = () => {
       setIsLoading(true);
       try {
         const res = await axios.get(
-          `https://vcetplacement.onrender.com/api/student/getStudentInfo?year=${year}`
+          `${API_BASE_URL}/api/student/getStudentInfo?year=${year}`
         );
         setStudentInformationDetail(res.data);
       } catch (e) {
@@ -60,7 +64,7 @@ const ManageStudents = () => {
       setIsLoading(true);
       try {
         const res = await axios.get(
-          `https://vcetplacement.onrender.com/api/company/ShowAllcompanies?year=${year}`
+          `${API_BASE_URL}/api/company/ShowAllcompanies?year=${year}`
         );
         setCompanies(res.data);
         console.log("✅ Companies fetched:", res.data);
@@ -93,26 +97,32 @@ const ManageStudents = () => {
     return allRoundsSelected ? "Selected" : "Rejected";
   };
 
-  // Updated to include Final Company check and better error handling
+  // Updated to include Final Company check
   const handleViewRounds = async (student) => {
     if (!student?._id) return;
+    const requestId = ++activeRoundsRequestRef.current;
 
+    setStudentView({
+      studentName: student.studentName,
+      studentRegisterNumber: student.studentRegisterNumber,
+      studentId: student._id,
+      companies: [],
+    });
     setIsLoading(true);
     try {
       const res = await axios.get(
-        `https://vcetplacement.onrender.com/api/shortlist/${student._id}/companies-rounds?year=${year}`
+        `${API_BASE_URL}/api/shortlist/${student._id}/companies-rounds?year=${year}`
       );
+      if (requestId !== activeRoundsRequestRef.current) return;
 
       const companiesData = res.data.companies || [];
-
-      console.log("API Data:", companiesData);
 
       const combinedData = {
         ...res.data,
         studentName: student.studentName,
         studentRegisterNumber: student.studentRegisterNumber,
         studentId: student._id,
-        companies: companiesData
+        companies: companiesData,
       };
 
       setStudentView(combinedData);
@@ -120,9 +130,10 @@ const ManageStudents = () => {
       // Fetch Final Company Selection if exists
       try {
         const finalCompanyRes = await axios.get(
-          `https://vcetplacement.onrender.com/api/finalcompany/getstudent-individual-final-company/${student._id}?year=${year}`
+          `${API_BASE_URL}/api/finalcompany/getstudent-individual-final-company/${student._id}?year=${year}`
         );
 
+        if (requestId !== activeRoundsRequestRef.current) return;
         if (finalCompanyRes.data && finalCompanyRes.data.companyId) {
           setSelectedOffers((prev) => ({
             ...prev,
@@ -181,11 +192,12 @@ const ManageStudents = () => {
       const companyName = company ? company.name : "the company";
 
       await axios.post(
-        `https://vcetplacement.onrender.com/api/finalcompany/set-company-as-final?year=${year}`,
+        `${API_BASE_URL}/api/finalcompany/set-company-as-final?year=${year}`,
         {
           studentId: studentId,
           companyId: companyId,
-        }
+        },
+        { headers: getAdminAuthHeaders() }
       );
 
       setSelectedOffers((prev) => ({
@@ -216,7 +228,7 @@ const ManageStudents = () => {
     setIsLoading(true);
     try {
       const res = await axios.get(
-        `https://vcetplacement.onrender.com/api/shortlist/${student._id}/companies-rounds?year=${year}`
+        `${API_BASE_URL}/api/shortlist/${student._id}/companies-rounds?year=${year}`
       );
 
       const apiData = res.data;
@@ -376,9 +388,6 @@ const ManageStudents = () => {
 
         <StudentNavbar
           batch={batch}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          handleExportAllStudents={handleExportAllStudents}
           handleLogout={handleLogout}
         />
 
@@ -389,6 +398,7 @@ const ManageStudents = () => {
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             handleViewRounds={handleViewRounds}
+            handleViewDetails={(student) => setDetailStudent(student)}
             handleExportStudentRounds={handleExportStudentRounds}
             handleExportAllStudents={handleExportAllStudents}
           />
@@ -402,6 +412,15 @@ const ManageStudents = () => {
           handleOfferSelection={handleOfferSelection}
           calculateFinalStatus={calculateFinalStatus}
           studentView={studentView}
+        />
+
+        <StudentDetailsPopup
+          isOpen={!!detailStudent}
+          onClose={() => setDetailStudent(null)}
+          studentId={detailStudent?._id || null}
+          initialStudent={detailStudent}
+          year={year}
+          onViewCompanyRounds={(stu) => handleViewRounds(stu)}
         />
       </div>
       {/* Added Loader UI */}

@@ -1,5 +1,5 @@
 import React from "react";
-import { FaTimes, FaSearch, FaFileExcel } from "react-icons/fa";
+import { FaTimes, FaSearch, FaFileExcel, FaInfoCircle } from "react-icons/fa";
 import * as XLSX from "xlsx";
 
 const StudentRoundsPopup = ({
@@ -17,7 +17,8 @@ const StudentRoundsPopup = ({
   handleRoundStatusChange,
   handleFinalStatusToggle,
   handleFinalStatusChange,
-  calculateFinalStatus
+  calculateFinalStatus,
+  onViewStudentDetails
 }) => {
   if (!showStudentPopup || !selectedCompany) return null;
 
@@ -181,9 +182,42 @@ const StudentRoundsPopup = ({
                   const finalStatus = calculateFinalStatus(rounds, selectedCompany.rounds);
 
                   return (
-                    <tr key={student.id}>
+                    <tr key={`${student.id}-${student.roleId || "legacy"}`}>
                       <td>{student.regNo}</td>
-                      <td>{student.name}</td>
+                      <td>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                          <span>{student.name}</span>
+                          {onViewStudentDetails && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onViewStudentDetails({
+                                  _id: student.id,
+                                  studentName: student.name,
+                                  studentRegisterNumber: student.regNo,
+                                })
+                              }
+                              title="View Student Details"
+                              style={{
+                                background: "transparent",
+                                border: "none",
+                                color: "#2563eb",
+                                cursor: "pointer",
+                                padding: "2px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <FaInfoCircle />
+                            </button>
+                          )}
+                        </div>
+                        {student.roleTitle && (
+                          <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>
+                            {student.roleTitle}
+                          </div>
+                        )}
+                      </td>
                       {[...Array(selectedCompany.rounds)].map((_, i) => (
                         <td
                           key={`round-${student.id}-${i + 1}`}

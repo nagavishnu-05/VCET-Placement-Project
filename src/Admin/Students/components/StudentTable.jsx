@@ -1,11 +1,12 @@
 import React from "react";
-import { FaFileExcel, FaSearch } from "react-icons/fa";
+import { FaFileExcel, FaSearch, FaInfoCircle } from "react-icons/fa";
 
 const StudentTable = ({
   studentInformationsDetail,
   searchQuery,
   setSearchQuery,
   handleViewRounds,
+  handleViewDetails,
   handleExportStudentRounds,
   handleExportAllStudents
 }) => {
@@ -59,6 +60,15 @@ const StudentTable = ({
                   <td>{student.studentName}</td>
                   <td>
                     <div className="action-buttons">
+                      {handleViewDetails && (
+                        <button
+                          className="student-view-rounds-btn"
+                          onClick={() => handleViewDetails(student)}
+                          style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+                        >
+                          <FaInfoCircle /> Details
+                        </button>
+                      )}
                       <button
                         className="student-view-rounds-btn"
                         onClick={() => handleViewRounds(student)}
