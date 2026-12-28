@@ -1287,6 +1287,15 @@ const ManageCompanies = () => {
         handleFinalStatusChange={handleFinalStatusChange}
         calculateFinalStatus={calculateFinalStatus}
         onViewStudentDetails={(stu) => setDetailStudent(stu)}
+        year={year}
+        onRefreshCompany={async (comp) => {
+          await handleCompanyClick(comp);
+          const updatedStats = await fetchCompanyRoundStats(comp._id);
+          setCompanyRoundStats((prev) => ({
+            ...prev,
+            [comp._id]: updatedStats,
+          }));
+        }}
       />
 
       <StudentDetailsPopup

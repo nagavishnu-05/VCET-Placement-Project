@@ -1,7 +1,12 @@
-import React from "react";
-import { FaTimes, FaSearch } from "react-icons/fa";
+import React, { useState, useRef } from "react";
+import { FaTimes, FaSearch, FaFileExcel, FaDownload } from "react-icons/fa";
 import axios from "axios";
+import { toast } from "react-toastify";
 import { API_BASE_URL, getAdminAuthHeaders } from "../../../config/api";
+import {
+  downloadShortlistTemplate,
+  parseRegisterNumbersFromFile,
+} from "../../../utils/excelTemplates";
 
 const StudentSelectionModal = ({
   showStudentSelect,
@@ -16,7 +21,13 @@ const StudentSelectionModal = ({
   setReloadTrigger,
   setShowForm
 }) => {
+  const fileInputRef = useRef(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importing, setImporting] = useState(false);
+
   if (!showStudentSelect) return null;
+
+  const currentSelected = Array.isArray(selectedStudents) ? selectedStudents : [];
 
   const filteredEligibleStudents = eligibleStudents
     .filter(student =>
@@ -28,6 +39,46 @@ const StudentSelectionModal = ({
       return regA.localeCompare(regB);
     });
 
+  const handleShortlistFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const registerNumbers = await parseRegisterNumbersFromFile(file);
+      if (registerNumbers.length === 0) {
+        toast.warn("No register numbers found in the uploaded file.");
+        return;
+      }
+      const res = await axios.post(
+        `${API_BASE_URL}/api/shortlist/import-preview`,
+        { year, registerNumbers },
+        { headers: getAdminAuthHeaders() }
+      );
+      setImportPreview(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.error || err.message || "Failed to read shortlist file");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const applyImportPreview = () => {
+    if (!importPreview) return;
+    const matchedIds = (importPreview.matched || []).map((m) => m._id);
+    if (matchedIds.length === 0) {
+      toast.warn("No valid matching students to add.");
+      setImportPreview(null);
+      return;
+    }
+    const merged = Array.from(new Set([...currentSelected, ...matchedIds]));
+    const addedCount = merged.length - currentSelected.length;
+    setSelectedStudents(merged);
+    toast.success(`Added ${addedCount} matched student(s) to the selection checklist.`);
+    setImportPreview(null);
+  };
+
   const handleAddCompany = async () => {
     try {
       const companyRes = await axios.post(
@@ -36,29 +87,24 @@ const StudentSelectionModal = ({
         { headers: getAdminAuthHeaders() }
       );
 
-      console.log("Company added successfully:", companyRes.data);
-
       setReloadTrigger(prev => !prev);
       setShowStudentSelect(false);
       setShowForm(false);
 
       const companyId = companyRes.data._id;
-      console.log(selectedStudents);
       try {
-        const shortlistRes = await axios.post(
+        await axios.post(
           `${API_BASE_URL}/api/shortlist/addshortlist`,
           {
             year: year,
             companyId: companyId,
-            studentIds: selectedStudents
+            studentIds: currentSelected
           },
           { headers: getAdminAuthHeaders() }
         );
-        console.log("Shortlist added:", shortlistRes.data);
 
-        // Initialize rounds with default false (rejected) for all rounds
         const totalRounds = formData.rounds;
-        const updates = selectedStudents.map(studentId => {
+        const updates = currentSelected.map(studentId => {
           const roundBooleanMap = {};
           for (let i = 1; i <= totalRounds; i++) {
             roundBooleanMap[`round${i}`] = false;
@@ -72,29 +118,24 @@ const StudentSelectionModal = ({
           };
         });
 
-        try {
-          await axios.put(
-            `${API_BASE_URL}/api/shortlist/update-rounds`,
-            {
-              year,
-              updates,
-            },
-            { headers: getAdminAuthHeaders() }
-          );
-          console.log("Rounds initialized successfully");
-        } catch (updateError) {
-          console.error("Error initializing rounds:", updateError);
-        }
+        await axios.put(
+          `${API_BASE_URL}/api/shortlist/update-rounds`,
+          { year, updates },
+          { headers: getAdminAuthHeaders() }
+        );
 
         setSelectedStudents(null);
       } catch (error) {
         console.error("Shortlist Error: ", error);
       }
-
     } catch (error) {
       console.error("Error:", error);
     }
   };
+
+  const allFilteredSelected =
+    filteredEligibleStudents.length > 0 &&
+    filteredEligibleStudents.every((s) => currentSelected.includes(s._id));
 
   return (
     <div className="admin-modal-overlay">
@@ -105,21 +146,55 @@ const StudentSelectionModal = ({
             <FaTimes />
           </button>
         </div>
-        <div className="admin-form-actions" style={{ padding: '1rem', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+
+        <div className="admin-form-actions" style={{ padding: '0.85rem 1rem', borderBottom: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <input
               type="checkbox"
               id="selectAll"
               style={{ accentColor: 'blue' }}
+              checked={allFilteredSelected}
               onChange={(e) => {
-                const newSelected = e.target.checked ? eligibleStudents.map(s => s._id) : [];
-                setSelectedStudents(newSelected);
+                if (e.target.checked) {
+                  const ids = filteredEligibleStudents.map((s) => s._id);
+                  setSelectedStudents(Array.from(new Set([...currentSelected, ...ids])));
+                } else {
+                  const filteredSet = new Set(filteredEligibleStudents.map((s) => s._id));
+                  setSelectedStudents(currentSelected.filter((id) => !filteredSet.has(id)));
+                }
               }}
             />
-            <label htmlFor="selectAll">Select All ({selectedStudents.length})</label>
+            <label htmlFor="selectAll" style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+              Select All {studentSearch.trim() ? "Filtered" : ""} ({currentSelected.length})
+            </label>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              style={{ display: "none" }}
+              onChange={handleShortlistFileChange}
+            />
+            <button
+              type="button"
+              className="admin-cancel-button"
+              disabled={importing}
+              onClick={() => fileInputRef.current?.click()}
+              style={{ padding: "0.35rem 0.7rem", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+            >
+              <FaFileExcel style={{ color: "#15803d" }} /> {importing ? "Parsing..." : "Upload Shortlist"}
+            </button>
+            <button
+              type="button"
+              onClick={downloadShortlistTemplate}
+              title="Download Shortlist Excel Template"
+              style={{ background: "transparent", border: "none", color: "#2563eb", cursor: "pointer", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.3rem", fontWeight: 600 }}
+            >
+              <FaDownload /> Template
+            </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div className="admin-search-container" style={{ marginRight: '1rem' }}>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="admin-search-container">
               <FaSearch className="admin-search-icon" />
               <input
                 type="text"
@@ -127,18 +202,15 @@ const StudentSelectionModal = ({
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
                 style={{
-                  padding: '0.5rem 2.5rem 0.5rem 2rem',
+                  padding: '0.5rem 2rem 0.5rem 2rem',
                   border: '1px solid #d1d5db',
                   borderRadius: '0.375rem',
                   fontSize: '0.875rem',
-                  width: '200px'
+                  width: '190px'
                 }}
               />
             </div>
-            <button
-              className="admin-submit-button"
-              onClick={handleAddCompany}
-            >
+            <button className="admin-submit-button" onClick={handleAddCompany}>
               Add Company
             </button>
             <button
@@ -152,6 +224,45 @@ const StudentSelectionModal = ({
             </button>
           </div>
         </div>
+
+        {/* Excel Import Preview Panel */}
+        {importPreview && (
+          <div style={{ margin: "0.75rem 1rem", padding: "0.85rem 1rem", borderRadius: "8px", background: "#eff6ff", border: "1px solid #bfdbfe", fontSize: "0.82rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <strong style={{ color: "#1e3a8a" }}>Shortlist Upload Preview</strong>
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  type="button"
+                  className="admin-submit-button"
+                  onClick={applyImportPreview}
+                  style={{ padding: "0.3rem 0.7rem", fontSize: "0.78rem" }}
+                >
+                  Confirm & Select Matched ({importPreview.matched?.length || 0})
+                </button>
+                <button
+                  type="button"
+                  className="admin-cancel-button"
+                  onClick={() => setImportPreview(null)}
+                  style={{ padding: "0.3rem 0.7rem", fontSize: "0.78rem" }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", marginTop: "0.5rem", color: "#1e293b" }}>
+              <span>Uploaded: <strong>{importPreview.totalUploaded}</strong></span>
+              <span>Matched: <strong>{importPreview.matched?.length || 0}</strong></span>
+              <span>Duplicates: <strong>{importPreview.duplicates?.length || 0}</strong></span>
+              <span>Unmatched: <strong>{importPreview.unmatched?.length || 0}</strong></span>
+            </div>
+            {importPreview.unmatched?.length > 0 && (
+              <div style={{ marginTop: "0.4rem", color: "#991b1b" }}>
+                Unmatched: {importPreview.unmatched.slice(0, 10).map((u) => u.registerNumber || "(blank)").join(", ")}
+                {importPreview.unmatched.length > 10 ? ` (+${importPreview.unmatched.length - 10} more)` : ""}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="admin-students-table-container">
           <table className="admin-students-table">
@@ -173,13 +284,13 @@ const StudentSelectionModal = ({
                     <input
                       type="checkbox"
                       style={{ accentColor: 'blue' }}
-                      checked={selectedStudents.includes(student._id)}
+                      checked={currentSelected.includes(student._id)}
                       onChange={(e) => {
                         if (e.target.checked) {
-                          setSelectedStudents([...selectedStudents, student._id]);
+                          setSelectedStudents([...currentSelected, student._id]);
                         } else {
                           setSelectedStudents(
-                            selectedStudents.filter((id) => id !== student._id)
+                            currentSelected.filter((id) => id !== student._id)
                           );
                         }
                       }}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { FaTimes } from "react-icons/fa";
+import CustomDropdown from "../../../components/CustomDropdown";
 
 const EMPTY_FORM = {
   name: "",
@@ -159,16 +160,18 @@ const AddCompanyForm = ({
 
               <div className="admin-form-group">
                 <label htmlFor="recruitmentType">Recruitment Type</label>
-                <select
+                <input type="hidden" name="recruitmentType" value={formValues.recruitmentType} />
+                <CustomDropdown
                   id="recruitmentType"
-                  name="recruitmentType"
-                  className="admin-form-input"
+                  fullWidth
+                  height="42px"
                   value={formValues.recruitmentType}
-                  onChange={handleChange("recruitmentType")}
-                >
-                  <option value="On Campus">On Campus</option>
-                  <option value="Off Campus">Off Campus</option>
-                </select>
+                  onChange={(val) => setFormValues((prev) => ({ ...prev, recruitmentType: val }))}
+                  options={[
+                    { value: "On Campus", label: "On Campus" },
+                    { value: "Off Campus", label: "Off Campus" },
+                  ]}
+                />
               </div>
             </div>
 
@@ -338,16 +341,18 @@ const AddCompanyForm = ({
                 <div className="admin-form-row">
                   <div className="admin-form-group">
                     <label htmlFor="includePlaced">Include Already Placed Students?</label>
-                    <select
+                    <input type="hidden" name="includePlaced" value={includePlaced} />
+                    <CustomDropdown
                       id="includePlaced"
-                      name="includePlaced"
-                      className="admin-form-input"
+                      fullWidth
+                      height="42px"
                       value={includePlaced}
-                      onChange={(e) => setIncludePlaced(e.target.value)}
-                    >
-                      <option value="no">No</option>
-                      <option value="yes">Yes</option>
-                    </select>
+                      onChange={(val) => setIncludePlaced(val)}
+                      options={[
+                        { value: "no", label: "No" },
+                        { value: "yes", label: "Yes" },
+                      ]}
+                    />
                   </div>
 
                   {includePlaced === "yes" && (

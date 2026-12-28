@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { FaTimes, FaPencilAlt } from "react-icons/fa";
+import CustomDropdown from "../../../components/CustomDropdown";
 
 const StudentRoundsModal = ({
   showRoundDetails,
@@ -114,26 +115,25 @@ const StudentRoundsModal = ({
                 </label>
 
                 {isEditing ? (
-                  <select
+                  <CustomDropdown
                     id="offer-select"
-                    className="offer-dropdown"
+                    compact
+                    minWidth="175px"
+                    menuAlign="right"
+                    placeholder="Select Company"
                     value={selectedOffers[studentView.studentId] || ""}
-                    onChange={(e) => {
-                      const newValue = e.target.value;
+                    onChange={(newValue) => {
                       handleOfferSelection(studentView.studentId, newValue);
                       setIsEditing(false);
                     }}
-                    autoFocus
-                    onBlur={() => setIsEditing(false)}
-                    style={{ padding: "5px", borderRadius: "4px" }}
-                  >
-                    <option value="">Select Company</option>
-                    {eligibleCompanies.map(({ companyId, companyName }) => (
-                      <option key={companyId} value={companyId}>
-                        {companyName}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Select Company" },
+                      ...eligibleCompanies.map(({ companyId, companyName }) => ({
+                        value: companyId,
+                        label: companyName,
+                      })),
+                    ]}
+                  />
                 ) : (
                   <>
                     <span
