@@ -139,6 +139,32 @@ const StudentProfile = () => {
                                 <span className="sp-field-value">{profile?.studentCollegeName || "VCET"}</span>
                             </div>
                         </div>
+                        <div className="sp-field">
+                            <FaGraduationCap className="sp-field-icon" />
+                            <div>
+                                <span className="sp-field-label">Placement Interest</span>
+                                <span
+                                    className="sp-field-value"
+                                    style={{
+                                        display: "inline-block",
+                                        padding: "0.12rem 0.55rem",
+                                        borderRadius: "999px",
+                                        fontSize: "0.78rem",
+                                        fontWeight: 600,
+                                        background:
+                                            String(profile?.studentPlacementInterest || "").trim().toLowerCase() === "yes"
+                                                ? "#dcfce7"
+                                                : "#f1f5f9",
+                                        color:
+                                            String(profile?.studentPlacementInterest || "").trim().toLowerCase() === "yes"
+                                                ? "#166534"
+                                                : "#475569",
+                                    }}
+                                >
+                                    {profile?.studentPlacementInterest || "Not Specified"}
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -160,7 +186,7 @@ const StudentProfile = () => {
                             <span className="sp-perf-label">Diploma</span>
                             <span className="sp-perf-value">{profile?.studentDiploma || "N/A"}</span>
                         </div>
-                        <div className="sp-perf-card highlight">
+                        <div className="sp-perf-card">
                             <span className="sp-perf-label">UG CGPA</span>
                             <span className="sp-perf-value cgpa">{profile?.studentUGCGPA}</span>
                         </div>

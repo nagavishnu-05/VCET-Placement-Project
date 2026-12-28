@@ -8,6 +8,8 @@ import {
     FaCalendarAlt,
     FaUserGraduate,
     FaTimes,
+    FaMapMarkerAlt,
+    FaRupeeSign,
 } from "react-icons/fa";
 
 import { API_BASE_URL } from "../../config/api";
@@ -18,6 +20,7 @@ const PlacementInsights = () => {
     const [companies, setCompanies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedCompany, setSelectedCompany] = useState(null);
+    const [typeFilter, setTypeFilter] = useState("ALL");
 
     useEffect(() => {
         const fetchData = async () => {
@@ -53,8 +56,10 @@ const PlacementInsights = () => {
     }
 
     const uniquePlacedStudents = new Set();
+    let totalOffers = 0;
     companies.forEach((c) => {
         (c.placedStudents || []).forEach((s) => {
+            totalOffers += 1;
             if (s.registerNumber !== undefined && s.registerNumber !== null) {
                 uniquePlacedStudents.add(String(s.registerNumber));
             }
@@ -62,48 +67,157 @@ const PlacementInsights = () => {
     });
     const totalPlaced = uniquePlacedStudents.size;
 
+    const visibleCompanies = companies.filter((c) => {
+        if (typeFilter === "ALL") return true;
+        const t = c.recruitmentType || "On Campus";
+        return t === typeFilter;
+    });
+
+    const onCampusCount = companies.filter((c) => (c.recruitmentType || "On Campus") === "On Campus").length;
+    const offCampusCount = companies.filter((c) => c.recruitmentType === "Off Campus").length;
+
     return (
         <StudentLayout>
-            {/* Summary Bar */}
-            <div className="pi-summary-bar">
-                <div className="pi-summary-item blue">
-                    <FaBuilding className="pi-summary-icon" />
-                    <div>
-                        <span className="pi-summary-num">{companies.length}</span>
-                        <span className="pi-summary-label">Companies Visited</span>
-                    </div>
-                </div>
-                <div className="pi-summary-item green">
-                    <FaUserGraduate className="pi-summary-icon green" />
-                    <div>
-                        <span className="pi-summary-num">{totalPlaced}</span>
-                        <span className="pi-summary-label">Total Placements</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* 3-column Companies Grid */}
-            <div className="pi-companies-grid">
-                {companies.map((company) => (
-                    <div
-                        key={company._id}
-                        className="pi-company-card"
-                        onClick={() => setSelectedCompany(company)}
-                    >
-                        <h4 className="pi-company-name">{company.name}</h4>
-                        <span className="pi-company-position">{company.position}</span>
-
-                        {company.interviewDate && (
-                            <div className="pi-company-meta-row">
-                                <FaCalendarAlt /> {company.interviewDate}
-                            </div>
-                        )}
-
-                        <div className="pi-placed-badge">
-                            <FaUsers /> {company.placedCount} placed
+            <div className="sp-sections">
+                {/* Summary Section — matches StudentProfile glassmorphic cards */}
+                <div className="sp-section">
+                    <h3 className="sp-section-title">
+                        <FaBuilding className="sp-section-icon" /> Overall Placement Overview
+                    </h3>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "1rem" }}>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Companies Visited</span>
+                            <span className="sp-perf-value">{companies.length}</span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Students Placed</span>
+                            <span className="sp-perf-value" style={{ color: "#059669" }}>{totalPlaced}</span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Total Offers</span>
+                            <span className="sp-perf-value" style={{ color: "#2563eb" }}>{totalOffers}</span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">On Campus</span>
+                            <span className="sp-perf-value">{onCampusCount}</span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Off Campus</span>
+                            <span className="sp-perf-value" style={{ color: "#1d4ed8" }}>{offCampusCount}</span>
                         </div>
                     </div>
-                ))}
+                </div>
+
+                {/* Companies Section */}
+                <div className="sp-section">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem", paddingBottom: "0.9rem", borderBottom: "1.5px solid #cbd5e1" }}>
+                        <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "#1e293b", display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
+                            <FaUserGraduate style={{ color: "#2563eb" }} /> Company-wise Placements ({visibleCompanies.length})
+                        </h3>
+                        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                            {[
+                                { value: "ALL", label: "All Companies" },
+                                { value: "On Campus", label: "On Campus" },
+                                { value: "Off Campus", label: "Off Campus" },
+                            ].map((opt) => {
+                                const active = typeFilter === opt.value;
+                                return (
+                                    <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => setTypeFilter(opt.value)}
+                                        style={{
+                                            padding: "0.38rem 0.85rem",
+                                            borderRadius: "999px",
+                                            border: active ? "1px solid #2563eb" : "1px solid #cbd5e1",
+                                            background: active ? "#2563eb" : "#ffffff",
+                                            color: active ? "#ffffff" : "#334155",
+                                            fontSize: "0.8rem",
+                                            fontWeight: 600,
+                                            cursor: "pointer",
+                                        }}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="pi-companies-grid">
+                        {visibleCompanies.map((company) => (
+                            <div
+                                key={company._id}
+                                className="sp-field"
+                                onClick={() => setSelectedCompany(company)}
+                                style={{
+                                    cursor: "pointer",
+                                    flexDirection: "column",
+                                    alignItems: "flex-start",
+                                    gap: "0.42rem",
+                                }}
+                            >
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.4rem", width: "100%" }}>
+                                    <h4 className="pi-company-name" style={{ margin: 0, fontSize: "1.02rem", color: "#1e293b" }}>{company.name}</h4>
+                                    {company.recruitmentType === "Off Campus" && (
+                                        <span
+                                            style={{
+                                                fontSize: "0.66rem",
+                                                fontWeight: 700,
+                                                padding: "0.14rem 0.48rem",
+                                                borderRadius: "999px",
+                                                background: "#dbeafe",
+                                                color: "#1e40af",
+                                                border: "1px solid #93c5fd",
+                                                whiteSpace: "nowrap",
+                                            }}
+                                        >
+                                            Off Campus
+                                        </span>
+                                    )}
+                                </div>
+                                <span style={{ fontSize: "0.84rem", color: "#1e40af", fontWeight: 600 }}>{company.position}</span>
+
+                                {company.ctc && (
+                                    <div style={{ fontSize: "0.8rem", color: "#334155", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                                        <FaRupeeSign style={{ fontSize: "0.72rem", color: "#64748b" }} /> {company.ctc} LPA
+                                    </div>
+                                )}
+                                {company.jobLocation && (
+                                    <div style={{ fontSize: "0.8rem", color: "#475569", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                                        <FaMapMarkerAlt style={{ fontSize: "0.72rem", color: "#64748b" }} /> {company.jobLocation}
+                                    </div>
+                                )}
+                                {company.interviewDate && (
+                                    <div style={{ fontSize: "0.78rem", color: "#64748b", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                                        <FaCalendarAlt style={{ color: "#64748b" }} /> {company.interviewDate}
+                                    </div>
+                                )}
+
+                                <div
+                                    className="pi-placed-badge"
+                                    style={
+                                        company.placedCount > 0
+                                            ? {
+                                                  marginTop: "0.3rem",
+                                                  background: "#dcfce7",
+                                                  color: "#166534",
+                                                  border: "1px solid #86efac",
+                                              }
+                                            : {
+                                                  marginTop: "0.3rem",
+                                                  background: "#f1f5f9",
+                                                  color: "#475569",
+                                                  border: "1px solid #cbd5e1",
+                                              }
+                                    }
+                                >
+                                    <FaUsers /> {company.placedCount} placed
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </div>
 
             {/* Popup Modal */}

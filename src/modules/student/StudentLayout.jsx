@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { FaSignOutAlt, FaUser, FaChartBar, FaGlobeAmericas } from "react-icons/fa";
+import { FaSignOutAlt, FaUser, FaChartBar, FaGlobeAmericas, FaCode } from "react-icons/fa";
 import Vcet from "../../assets/VCET Logo.jpg";
 import CSE from "../../assets/CSE LOGO.jpg";
 import "../../styles/StudentDashboard.css";
@@ -66,6 +66,14 @@ const StudentLayout = ({ children }) => {
                     >
                         <FaGlobeAmericas className="student-nav-icon" />
                         Placement Insights
+                    </button>
+
+                    <button
+                        className={`student-nav-button ${isActive("/student/technical-profiles") ? "active" : ""}`}
+                        onClick={() => navigate("/student/technical-profiles")}
+                    >
+                        <FaCode className="student-nav-icon" />
+                        Technical Profiles
                     </button>
 
                     <button

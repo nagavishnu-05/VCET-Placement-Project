@@ -1,220 +1,361 @@
 import React, { useRef, useState } from "react";
-import { Bar } from 'react-chartjs-2';
+import { Bar } from "react-chartjs-2";
 import { FaArrowLeft, FaFilePdf } from "react-icons/fa";
-import { exportAnalyticsPdf } from './exportAnalyticsPdf';
+import { exportCompanyAnalyticsPdf } from "./exportAnalyticsPdf";
 
 const CompanyAnalyticsView = ({
   selectedAnalyticsCompany,
   setShowCompanyAnalytics,
-  companyRoundStats
+  companyRoundStats,
 }) => {
   const analyticsRef = useRef(null);
   const [isExporting, setIsExporting] = useState(false);
-  const companyFileName = `${selectedAnalyticsCompany.name.replace(/[^a-z0-9]+/gi, '-')}-Analytics.pdf`;
+
+  const stats = companyRoundStats[selectedAnalyticsCompany._id] || {
+    rounds: {},
+    totalStudents: 0,
+  };
+  const totalRounds = selectedAnalyticsCompany.rounds || 0;
+  const totalStudents = stats.totalStudents || 0;
+  const finalSelections = stats?.rounds?.[totalRounds]?.selected || 0;
+  const finalSelectionRate =
+    totalStudents > 0 ? `${((finalSelections / totalStudents) * 100).toFixed(1)}%` : "—";
+
+  const companyFileName = `${selectedAnalyticsCompany.name.replace(
+    /[^a-z0-9]+/gi,
+    "-"
+  )}-Analytics.pdf`;
+
+  const roundLabels = Array.from({ length: totalRounds }, (_, i) => `Round ${i + 1}`);
+  const attendedData = Array.from(
+    { length: totalRounds },
+    (_, i) => stats?.rounds?.[i + 1]?.attended || 0
+  );
+  const selectedData = Array.from(
+    { length: totalRounds },
+    (_, i) => stats?.rounds?.[i + 1]?.selected || 0
+  );
+  const rejectedData = attendedData.map((att, i) => Math.max(0, att - selectedData[i]));
+
+  const successRates = Array.from({ length: totalRounds }, (_, i) => {
+    const attended = stats?.rounds?.[i + 1]?.attended || 0;
+    const selected = stats?.rounds?.[i + 1]?.selected || 0;
+    if (attended <= 0) return null;
+    return Number(((selected / attended) * 100).toFixed(1));
+  });
 
   return (
-    <div className="analytics-container" ref={analyticsRef}>
-      <div className="analytics-header">
+    <div
+      className="analytics-container"
+      ref={analyticsRef}
+      style={{ display: "flex", flexDirection: "column", gap: "1rem", padding: "0.25rem 0" }}
+    >
+      {/* Compact Header (Company Name displayed once) */}
+      <div
+        className="analytics-card"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          padding: "1rem 1.25rem",
+          margin: 0,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem", minWidth: 0, flex: 1 }}>
+          <button
+            type="button"
+            className="back-arrow-btn"
+            onClick={() => setShowCompanyAnalytics(false)}
+            title="Back to Companies"
+            aria-label="Back to Companies"
+            style={{ flexShrink: 0, marginTop: "2px" }}
+          >
+            <FaArrowLeft />
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: "1.25rem",
+                  fontWeight: 800,
+                  color: "#182334",
+                  lineHeight: 1.25,
+                  wordBreak: "break-word",
+                }}
+              >
+                {selectedAnalyticsCompany.name.toUpperCase()}
+              </h2>
+              {selectedAnalyticsCompany.recruitmentType === "Off Campus" && (
+                <span
+                  style={{
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    padding: "0.14rem 0.5rem",
+                    borderRadius: "999px",
+                    background: "#dbeafe",
+                    color: "#1e40af",
+                    border: "1px solid #93c5fd",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Off Campus
+                </span>
+              )}
+            </div>
+            <div
+              style={{
+                fontSize: "0.85rem",
+                color: "#475569",
+                marginTop: "0.2rem",
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "0.35rem 0.85rem",
+                wordBreak: "break-word",
+              }}
+            >
+              {selectedAnalyticsCompany.position && (
+                <span>
+                  <strong style={{ color: "#1e293b" }}>Position:</strong>{" "}
+                  {selectedAnalyticsCompany.position}
+                </span>
+              )}
+              {selectedAnalyticsCompany.interviewDate && (
+                <span>
+                  <strong style={{ color: "#1e293b" }}>Date:</strong>{" "}
+                  {selectedAnalyticsCompany.interviewDate}
+                </span>
+              )}
+              {selectedAnalyticsCompany.ctc && (
+                <span>
+                  <strong style={{ color: "#1e293b" }}>CTC:</strong>{" "}
+                  {selectedAnalyticsCompany.ctc} LPA
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
         <button
-          className="back-arrow-btn"
-          onClick={() => setShowCompanyAnalytics(false)}
-          title="Back to Companies"
-        >
-          <FaArrowLeft />
-        </button>
-        <h2>{selectedAnalyticsCompany.name.toUpperCase()} Analytics</h2>
-        <button
+          type="button"
           className="analytics-pdf-btn"
+          disabled={isExporting}
           onClick={async () => {
             setIsExporting(true);
             try {
-              await exportAnalyticsPdf(analyticsRef.current, companyFileName, {
-                orientation: "portrait",
-                singlePage: true,
+              const selectedYear = localStorage.getItem("selectedYear");
+              const batchLabel =
+                selectedYear && /^\d{4}$/.test(selectedYear)
+                  ? `${Number(selectedYear) - 4}–${selectedYear}`
+                  : "";
+              await exportCompanyAnalyticsPdf({
+                company: selectedAnalyticsCompany,
+                stats,
+                batchLabel,
+                chartContainerEl: analyticsRef.current,
+                fileName: companyFileName,
               });
             } finally {
               setIsExporting(false);
             }
           }}
-          disabled={isExporting}
+          style={{ flexShrink: 0 }}
         >
-          <FaFilePdf /> {isExporting ? 'Preparing PDF...' : 'Download PDF'}
+          <FaFilePdf /> {isExporting ? "Preparing PDF..." : "Download PDF"}
         </button>
       </div>
-      <div className="analytics-card" data-pdf-section>
-        <h3>{selectedAnalyticsCompany.name.toUpperCase()} - Round-wise Performance</h3>
-        <div className="analytics-stats">
-          <div className="chart-container">
-            <Bar
-              data={{
-                labels: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => `Round ${i + 1}`),
-                datasets: [
-                  {
-                    label: 'Students Attended',
-                    data: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => {
-                      const stats = companyRoundStats[selectedAnalyticsCompany._id];
-                      return stats?.rounds?.[i + 1]?.attended || 0;
-                    }),
-                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
-                    borderColor: 'rgba(54, 162, 235, 1)',
-                    borderWidth: 1,
-                    order: 2
-                  },
-                  {
-                    label: 'Students Selected',
-                    data: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => {
-                      const stats = companyRoundStats[selectedAnalyticsCompany._id];
-                      return stats?.rounds?.[i + 1]?.selected || 0;
-                    }),
-                    backgroundColor: 'rgba(75, 192, 192, 0.5)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    borderWidth: 1,
-                    order: 1
-                  },
-                  {
-                    label: 'Students Rejected',
-                    data: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => {
-                      const stats = companyRoundStats[selectedAnalyticsCompany._id];
-                      const roundData = stats?.rounds?.[i + 1];
-                      return (roundData?.attended || 0) - (roundData?.selected || 0);
-                    }),
-                    backgroundColor: 'rgba(255, 99, 132, 0.5)',
-                    borderColor: 'rgba(255, 99, 132, 1)',
-                    borderWidth: 1,
-                    order: 3
-                  },
-                ],
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                  y: {
-                    beginAtZero: true,
-                    ticks: {
-                      stepSize: 1,
-                      color: '#333'
-                    }
-                  },
-                  x: {
-                    ticks: {
-                      color: '#333'
-                    }
-                  }
-                },
-                plugins: {
-                  legend: {
-                    position: 'top',
-                    labels: {
-                      color: '#333'
-                    }
-                  },
-                  title: {
-                    display: true,
-                    text: `${selectedAnalyticsCompany.name} Round-wise Performance`,
-                    color: '#333'
-                  },
-                  datalabels: {
-                    display: true,
-                    color: '#333',
-                    font: {
-                      weight: 'bold',
-                      size: 12
-                    },
-                    formatter: (value) => value > 0 ? value : ''
-                  }
-                }
-              }}
-            />
+
+      {/* Compact Summary Cards at Top */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          gap: "0.75rem",
+        }}
+      >
+        {[
+          { label: "Total Students", value: totalStudents },
+          { label: "Total Rounds", value: totalRounds },
+          { label: "Final Selections", value: finalSelections, color: "#059669" },
+          { label: "Selection Rate", value: finalSelectionRate, color: "#2563eb" },
+        ].map((card) => (
+          <div
+            key={card.label}
+            style={{
+              background: "#ffffff",
+              border: "1px solid #cbd5e1",
+              borderRadius: "12px",
+              padding: "0.8rem 0.9rem",
+              textAlign: "center",
+              boxShadow: "0 2px 6px rgba(15, 23, 42, 0.04)",
+            }}
+          >
+            <div style={{ fontSize: "0.74rem", fontWeight: 600, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+              {card.label}
+            </div>
+            <div style={{ fontSize: "1.45rem", fontWeight: 800, color: card.color || "#182334", marginTop: "0.15rem" }}>
+              {card.value}
+            </div>
           </div>
-          <div className="chart-container">
-            <Bar
-              data={{
-                labels: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => `Round ${i + 1}`),
-                datasets: [{
-                  label: 'Success Rate (%)',
-                  data: Array.from({ length: selectedAnalyticsCompany.rounds }, (_, i) => {
-                    const stats = companyRoundStats[selectedAnalyticsCompany._id];
-                    const roundData = stats?.rounds?.[i + 1];
-                    const attended = roundData?.attended || 0;
-                    const selected = roundData?.selected || 0;
-                    return attended > 0 ? (selected / attended) * 100 : 0;
-                  }),
-                  backgroundColor: 'rgba(255, 159, 64, 0.5)',
-                  borderColor: 'rgba(255, 159, 64, 1)',
-                  borderWidth: 1,
-                }]
-              }}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                  y: {
-                    beginAtZero: true,
-                    max: 100,
-                    ticks: {
-                      callback: value => value + '%',
-                      color: '#333'
-                    }
-                  },
-                  x: {
-                    ticks: {
-                      color: '#333'
-                    }
-                  }
-                },
-                plugins: {
-                  legend: {
-                    position: 'top',
-                    labels: {
-                      color: '#333'
-                    }
-                  },
-                  title: {
-                    display: true,
-                    text: `${selectedAnalyticsCompany.name} Success Rate`,
-                    color: '#333'
-                  },
-                  datalabels: {
-                    display: true,
-                    color: '#333',
-                    font: {
-                      weight: 'bold',
-                      size: 12
-                    },
-                    formatter: (value) => value > 0 ? value.toFixed(1) + '%' : ''
-                  }
-                }
-              }}
-            />
-          </div>
-        </div>
+        ))}
       </div>
-      <div className="analytics-card" data-pdf-section>
-        <h3>Company Summary</h3>
-        <div className="analytics-stats">
-          <div className="stat-item">
-            <p className="stat-label">Position</p>
-            <p className="stat-value">{selectedAnalyticsCompany.position}</p>
-          </div>
-          <div className="stat-item">
-            <p className="stat-label">Interview Date</p>
-            <p className="stat-value">{selectedAnalyticsCompany.interviewDate}</p>
-          </div>
-          <div className="stat-item">
-            <p className="stat-label">Total Students</p>
-            <p className="stat-value">{companyRoundStats[selectedAnalyticsCompany._id]?.totalStudents || 0}</p>
-          </div>
-          <div className="stat-item">
-            <p className="stat-label">Final Selections</p>
-            <p className="stat-value">
-              {(() => {
-                const stats = companyRoundStats[selectedAnalyticsCompany._id];
-                const lastRound = stats?.rounds?.[selectedAnalyticsCompany.rounds];
-                return lastRound?.selected || 0;
-              })()}
+
+      {/* Side-by-side Analytics Panels (stacks on smaller screens) */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gap: "1rem",
+          alignItems: "start",
+        }}
+      >
+        {/* Round-wise Performance Chart */}
+        <div
+          className="analytics-card"
+          data-pdf-section
+          style={{ margin: 0, padding: "1rem 1.15rem" }}
+        >
+          <h3 style={{ margin: "0 0 0.75rem", fontSize: "1rem", fontWeight: 700, color: "#182334" }}>
+            Round-wise Performance
+          </h3>
+          {totalRounds > 0 ? (
+            <div style={{ height: "235px", position: "relative" }}>
+              <Bar
+                data={{
+                  labels: roundLabels,
+                  datasets: [
+                    {
+                      label: "Attended",
+                      data: attendedData,
+                      backgroundColor: "rgba(59, 130, 246, 0.65)",
+                      borderColor: "#2563eb",
+                      borderWidth: 1,
+                      borderRadius: 4,
+                      maxBarThickness: 36,
+                    },
+                    {
+                      label: "Selected",
+                      data: selectedData,
+                      backgroundColor: "rgba(16, 185, 129, 0.7)",
+                      borderColor: "#059669",
+                      borderWidth: 1,
+                      borderRadius: 4,
+                      maxBarThickness: 36,
+                    },
+                    {
+                      label: "Rejected",
+                      data: rejectedData,
+                      backgroundColor: "rgba(239, 68, 68, 0.65)",
+                      borderColor: "#dc2626",
+                      borderWidth: 1,
+                      borderRadius: 4,
+                      maxBarThickness: 36,
+                    },
+                  ],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1, color: "#475569" }, grid: { color: "rgba(15,23,42,0.06)" } },
+                    x: { ticks: { color: "#475569" }, grid: { display: false } },
+                  },
+                  plugins: {
+                    legend: { position: "top", labels: { color: "#334155", boxWidth: 12, padding: 12, font: { size: 12 } } },
+                    title: { display: false },
+                    datalabels: {
+                      display: (ctx) => Number(ctx.dataset.data[ctx.dataIndex] || 0) > 0,
+                      color: "#1e293b",
+                      anchor: "end",
+                      align: "top",
+                      offset: -2,
+                      font: { weight: "bold", size: 11 },
+                      formatter: (value) => (value > 0 ? value : ""),
+                    },
+                  },
+                }}
+              />
+            </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b" }}>
+              No rounds configured for this company.
             </p>
-          </div>
+          )}
+        </div>
+
+        {/* Round-wise Success Rate Vertical Bar Chart */}
+        <div
+          className="analytics-card"
+          data-pdf-section
+          style={{ margin: 0, padding: "1rem 1.15rem" }}
+        >
+          <h3 style={{ margin: "0 0 0.75rem", fontSize: "1rem", fontWeight: 700, color: "#182334" }}>
+            Round-wise Success Rate
+          </h3>
+          {totalRounds > 0 ? (
+            <div style={{ height: "235px", position: "relative" }}>
+              <Bar
+                data={{
+                  labels: roundLabels,
+                  datasets: [
+                    {
+                      label: "Success Rate (%)",
+                      data: successRates.map((r) => (r === null ? 0 : r)),
+                      backgroundColor: "rgba(245, 158, 11, 0.72)",
+                      borderColor: "#d97706",
+                      borderWidth: 1,
+                      borderRadius: 4,
+                      maxBarThickness: 36,
+                    },
+                  ],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    y: {
+                      beginAtZero: true,
+                      max: 100,
+                      ticks: { callback: (v) => `${v}%`, color: "#475569" },
+                      grid: { color: "rgba(15,23,42,0.06)" },
+                    },
+                    x: { ticks: { color: "#475569" }, grid: { display: false } },
+                  },
+                  plugins: {
+                    legend: { position: "top", labels: { color: "#334155", boxWidth: 12, padding: 12, font: { size: 12 } } },
+                    title: { display: false },
+                    tooltip: {
+                      callbacks: {
+                        label: (ctx) => {
+                          const rawRate = successRates[ctx.dataIndex];
+                          if (rawRate === null) return "No attendance recorded";
+                          return `Success Rate: ${rawRate}% (${selectedData[ctx.dataIndex]}/${attendedData[ctx.dataIndex]})`;
+                        },
+                      },
+                    },
+                    datalabels: {
+                      display: (ctx) => successRates[ctx.dataIndex] !== null && successRates[ctx.dataIndex] > 0,
+                      color: "#1e293b",
+                      anchor: "end",
+                      align: "top",
+                      offset: -2,
+                      font: { weight: "bold", size: 11 },
+                      formatter: (value, ctx) => {
+                        const rawRate = successRates[ctx.dataIndex];
+                        return rawRate !== null && rawRate > 0 ? `${rawRate.toFixed(1)}%` : "";
+                      },
+                    },
+                  },
+                }}
+              />
+            </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "#64748b" }}>
+              No round data available yet.
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -34,6 +34,41 @@ const PlacementJourney = () => {
     const [loading, setLoading] = useState(true);
     const [showStats, setShowStats] = useState(false);
     const [selectedCompany, setSelectedCompany] = useState(null);
+    const [showConfetti, setShowConfetti] = useState(false);
+
+    const confettiPieces = React.useMemo(() => {
+        const palette = ["#fbbf24", "#fde68a", "#ffffff", "#60a5fa", "#34d399", "#f59e0b"];
+        return Array.from({ length: 42 }, (_, i) => ({
+            id: i,
+            left: `${(i * 29 + 3) % 98}%`,
+            width: `${7 + (i % 4) * 2}px`,
+            height: `${9 + (i % 3) * 3}px`,
+            bg: palette[i % palette.length],
+            dur: `${2.7 + (i % 6) * 0.18}s`,
+            delay: `${(i % 7) * 0.08}s`,
+            drift: `${(i % 2 === 0 ? 1 : -1) * (18 + (i % 5) * 14)}px`,
+            rot: `${380 + (i % 4) * 140}deg`,
+        }));
+    }, []);
+
+    useEffect(() => {
+        if (loading || !progress?.finalSelectedCompany) return;
+        const token = localStorage.getItem("studentToken");
+        if (!token) return;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+        // Key per login session JWT so a new login replays confetti, while navigation in the same session does not
+        const sessionKey = `vcet_confetti_${token.slice(-16)}`;
+        if (sessionStorage.getItem(sessionKey) === "done") return;
+
+        setShowConfetti(true);
+        const timer = setTimeout(() => {
+            sessionStorage.setItem(sessionKey, "done");
+            setShowConfetti(false);
+        }, 3800);
+
+        return () => clearTimeout(timer);
+    }, [loading, progress?.finalSelectedCompany]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -71,30 +106,28 @@ const PlacementJourney = () => {
     const summary = progress?.summary || {};
     const companies = progress?.progress || [];
 
-    // Helper to determine definitive status (Selected/Rejected)
+    // Helper to determine accurate status without mislabeling in-progress records as Rejected
     const getStatusInfo = (item) => {
-        if (item.finalStatus === "Selected" || item.finalStatus === "Cleared All Rounds") {
-            return { text: "Selected", class: "status-selected", color: "#059669" };
+        if (item.isFinalSelected) {
+            return { text: "Selected Offer", class: "status-selected", color: "#059669" };
+        }
+        if (item.isOfferReceived || item.finalResult === true || item.finalStatus === "Offer Received" || item.finalStatus === "Cleared All Rounds") {
+            return { text: "Offer Received", class: "status-selected", color: "#0d9488" };
         }
 
         const rounds = item.rounds || {};
         const roundValues = Object.values(rounds);
         const hasRejection = roundValues.some((v) => v === false);
-        const allPassed = roundValues.length > 0 && roundValues.every((v) => v === true);
 
         if (hasRejection) {
             return { text: "Rejected", class: "status-rejected", color: "#dc2626" };
-        } else if (allPassed) {
-            return { text: "Selected", class: "status-selected", color: "#059669" };
-        } else {
-            // Default to Rejected if not explicitly selected/passed (per user request to avoid In Progress)
-            return { text: "Rejected", class: "status-rejected", color: "#dc2626" };
         }
+        return { text: "In Progress", class: "status-pending", color: "#d97706" };
     };
 
     // Doughnut chart data
     const doughnutData = {
-        labels: ["Selected", "Cleared All Rounds", "Rejected"],
+        labels: ["Selected Offer", "Other Offers", "Not Selected / In Progress"],
         datasets: [
             {
                 data: [summary.selectedCount || 0, summary.clearedCount || 0, summary.pendingCount || 0],
@@ -112,7 +145,12 @@ const PlacementJourney = () => {
         plugins: {
             legend: {
                 position: "bottom",
-                labels: { color: "#334155", font: { size: 13, weight: "600" }, padding: 20 },
+                labels: { color: "#334155", font: { size: 13, weight: "600" }, padding: 18 },
+            },
+            datalabels: {
+                display: (ctx) => Number(ctx.dataset.data[ctx.dataIndex] || 0) > 0,
+                color: "#ffffff",
+                font: { weight: "bold", size: 13 },
             },
         },
         cutout: "65%",
@@ -128,16 +166,16 @@ const PlacementJourney = () => {
                     const rounds = c.rounds || {};
                     return Object.values(rounds).filter((v) => v === true).length;
                 }),
-                backgroundColor: "rgba(96, 165, 250, 0.7)",
-                borderColor: "#3b82f6",
+                backgroundColor: "rgba(37, 99, 235, 0.78)",
+                borderColor: "#2563eb",
                 borderWidth: 1,
                 borderRadius: 6,
             },
             {
                 label: "Total Rounds",
                 data: companies.map((c) => c.totalRounds || 0),
-                backgroundColor: "rgba(255, 255, 255, 0.15)",
-                borderColor: "rgba(255, 255, 255, 0.3)",
+                backgroundColor: "rgba(148, 163, 184, 0.45)",
+                borderColor: "#64748b",
                 borderWidth: 1,
                 borderRadius: 6,
             },
@@ -149,91 +187,183 @@ const PlacementJourney = () => {
         maintainAspectRatio: false,
         plugins: {
             legend: {
-                labels: { color: "#334155", font: { size: 12 } },
+                labels: { color: "#334155", font: { size: 12, weight: "600" } },
+            },
+            datalabels: {
+                display: (ctx) => Number(ctx.dataset.data[ctx.dataIndex] || 0) > 0,
+                color: "#182334",
+                anchor: "end",
+                align: "top",
+                offset: -2,
+                font: { weight: "bold", size: 11 },
+                formatter: (v) => (v > 0 ? v : ""),
             },
         },
         scales: {
             x: {
-                ticks: { color: "#64748b", font: { size: 11 } },
-                grid: { color: "rgba(0,0,0,0.06)" },
+                ticks: { color: "#475569", font: { size: 11 } },
+                grid: { color: "rgba(15, 23, 42, 0.06)" },
             },
             y: {
-                ticks: { color: "#64748b", stepSize: 1 },
-                grid: { color: "rgba(0,0,0,0.06)" },
+                beginAtZero: true,
+                ticks: { color: "#475569", stepSize: 1 },
+                grid: { color: "rgba(15, 23, 42, 0.06)" },
             },
         },
     };
 
     return (
         <StudentLayout>
-            {/* Final Selected Banner */}
+            {/* Original Selected Company Trophy Banner (restored from git HEAD + CTC/Location/Type) */}
             {progress?.finalSelectedCompany && (
                 <div className="sj-banner">
+                    {showConfetti && (
+                        <div className="sj-confetti-layer" aria-hidden="true">
+                            {confettiPieces.map((p) => (
+                                <span
+                                    key={p.id}
+                                    className="sj-confetti-piece"
+                                    style={{
+                                        left: p.left,
+                                        width: p.width,
+                                        height: p.height,
+                                        backgroundColor: p.bg,
+                                        "--cf-dur": p.dur,
+                                        "--cf-delay": p.delay,
+                                        "--cf-drift": p.drift,
+                                        "--cf-rot": p.rot,
+                                    }}
+                                />
+                            ))}
+                        </div>
+                    )}
                     <FaTrophy className="sj-banner-icon" />
                     <div className="sj-banner-content">
                         <span className="sj-congrats-badge">Congratulations</span>
                         <h3>Placed at {progress.finalSelectedCompany.companyName}</h3>
-                        <p>{progress.finalSelectedCompany.position} — {progress.finalSelectedCompany.role}</p>
+                        <p>
+                            {progress.finalSelectedCompany.position}
+                            {progress.finalSelectedCompany.role ? ` — ${progress.finalSelectedCompany.role}` : ""}
+                            {progress.finalSelectedCompany.ctc ? ` • ${progress.finalSelectedCompany.ctc} LPA` : ""}
+                            {progress.finalSelectedCompany.jobLocation ? ` • ${progress.finalSelectedCompany.jobLocation}` : ""}
+                            {progress.finalSelectedCompany.recruitmentType === "Off Campus" ? " • Off Campus" : ""}
+                        </p>
                     </div>
                 </div>
             )}
 
-            {/* Charts Row moved to Popup */}
-
-            {/* Companies List */}
-            <div className="sj-companies">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-                    <h3 className="sj-companies-title" style={{ margin: 0, fontSize: '1.5rem' }}>
-                        Companies Attended ({companies.length})
-                        {typeof summary.totalOffers === "number" && (
-                            <span style={{ marginLeft: '0.75rem', fontSize: '0.9rem', fontWeight: 600, background: 'rgba(59, 130, 246, 0.2)', color: '#dbeafe', border: '1px solid rgba(147, 197, 253, 0.4)', borderRadius: '9999px', padding: '0.2rem 0.75rem' }}>
-                                Offers: {summary.totalOffers}
-                            </span>
-                        )}
+            <div className="sp-sections">
+                {/* Compact Placement Summary */}
+                <div className="sp-section">
+                    <h3 className="sp-section-title">
+                        <FaChartBar className="sp-section-icon" /> Placement Summary
                     </h3>
-                    <button className="sj-stats-btn" onClick={() => setShowStats(true)}>
-                        <FaChartBar /> View Performance Stats
-                    </button>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "1rem" }}>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Companies Associated</span>
+                            <span className="sp-perf-value">{summary.totalCompanies || companies.length}</span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Offers Received</span>
+                            <span className="sp-perf-value" style={{ color: "#059669" }}>
+                                {typeof summary.totalOffers === "number" ? summary.totalOffers : 0}
+                            </span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Placement Status</span>
+                            <span className="sp-perf-value" style={{ fontSize: "1.15rem", color: progress?.finalSelectedCompany ? "#059669" : (summary.totalOffers || 0) > 0 ? "#0d9488" : "#475569" }}>
+                                {progress?.finalSelectedCompany
+                                    ? "Placed"
+                                    : (summary.totalOffers || 0) > 0
+                                    ? "Offer Received"
+                                    : "In Progress"}
+                            </span>
+                        </div>
+                        <div className="sp-perf-card">
+                            <span className="sp-perf-label">Selected Offer</span>
+                            <span className="sp-perf-value" style={{ fontSize: "1rem", color: "#1e293b" }}>
+                                {progress?.finalSelectedCompany?.companyName || "None Selected"}
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                {companies.length > 0 ? (
-                    <div className="sj-companies-grid">
-                        {companies.map((item, idx) => {
-                            const statusInfo = getStatusInfo(item);
-                            return (
-                                <div
-                                    key={idx}
-                                    className={`sj-company-card ${item.isFinalSelected ? "final-selected" : ""}`}
-                                    onClick={() => setSelectedCompany(item)}
-                                    style={{ cursor: 'pointer' }}
-                                >
-                                    <div className="sj-company-header-row">
-                                        <h4 className="sj-company-name">{item.companyName}</h4>
-                                    </div>
-                                    <span className="sj-company-pos">
-                                        {item.roleTitle || item.position}
-                                        {item.ctc ? ` • ${item.ctc}` : ""}
-                                        {item.role && ` — ${item.role}`}
-                                    </span>
 
-                                    {item.interviewDate && (
-                                        <div className="sj-company-date">
-                                            <FaCalendarAlt /> {item.interviewDate}
+                {/* Companies List */}
+                <div className="sp-section">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '0.9rem', borderBottom: '1.5px solid #cbd5e1' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+                            <FaBuilding style={{ color: '#2563eb' }} />
+                            Company Placement Journey ({companies.length})
+                        </h3>
+                        <button
+                            type="button"
+                            className="sj-stats-btn"
+                            style={{ padding: "0.5rem 1rem", fontSize: "0.84rem", textTransform: "none", letterSpacing: 0, borderRadius: "10px" }}
+                            onClick={() => setShowStats(true)}
+                        >
+                            <FaChartBar /> View Charts
+                        </button>
+                    </div>
+                    {companies.length > 0 ? (
+                        <div className="sj-companies-grid">
+                            {companies.map((item, idx) => {
+                                const statusInfo = getStatusInfo(item);
+                                return (
+                                    <div
+                                        key={item.recordId || idx}
+                                        className={`sj-company-card ${item.isFinalSelected ? "final-selected" : ""}`}
+                                        onClick={() => setSelectedCompany(item)}
+                                        style={{ cursor: 'pointer', padding: '1.2rem' }}
+                                    >
+                                        <div className="sj-company-header-row">
+                                            <h4 className="sj-company-name">{item.companyName}</h4>
+                                            {item.recruitmentType === "Off Campus" && (
+                                                <span
+                                                    style={{
+                                                        fontSize: "0.68rem",
+                                                        fontWeight: 700,
+                                                        padding: "0.14rem 0.5rem",
+                                                        borderRadius: "999px",
+                                                        background: "#dbeafe",
+                                                        color: "#1e40af",
+                                                        whiteSpace: "nowrap",
+                                                    }}
+                                                >
+                                                    Off Campus
+                                                </span>
+                                            )}
                                         </div>
-                                    )}
+                                        <span className="sj-company-pos">
+                                            {item.roleTitle || item.position}
+                                            {item.ctc ? ` • ${item.ctc} LPA` : ""}
+                                            {item.role && ` — ${item.role}`}
+                                        </span>
+                                        {item.jobLocation && (
+                                            <div style={{ fontSize: "0.78rem", color: "#475569" }}>
+                                                Location: {item.jobLocation}
+                                            </div>
+                                        )}
 
-                                    <div className="sj-card-status-text" style={{ color: statusInfo.color }}>
-                                        {statusInfo.text}
+                                        {item.interviewDate && (
+                                            <div className="sj-company-date">
+                                                <FaCalendarAlt /> {item.interviewDate}
+                                            </div>
+                                        )}
+
+                                        <div className="sj-card-status-text" style={{ color: statusInfo.color, fontSize: "0.82rem", marginTop: "0.25rem" }}>
+                                            {statusInfo.text}
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <div className="sj-empty-state">
-                        <FaBuilding className="sj-empty-icon" />
-                        <p>No placement activity yet.</p>
-                    </div>
-                )}
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="sj-empty-state" style={{ color: "#64748b" }}>
+                            <FaBuilding className="sj-empty-icon" />
+                            <p>No placement activity recorded yet.</p>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Stats Popup Modal */}
@@ -241,8 +371,10 @@ const PlacementJourney = () => {
                 <div className="sj-stats-overlay" onClick={() => setShowStats(false)}>
                     <div className="sj-stats-modal" onClick={(e) => e.stopPropagation()}>
                         <div className="sj-stats-modal-header">
-                            <h3>📊 Placement Statistics</h3>
-                            <button className="sj-stats-close" onClick={() => setShowStats(false)}>
+                            <h3 style={{ display: "inline-flex", alignItems: "center", gap: "0.55rem", color: "#182334", margin: 0 }}>
+                                <FaChartBar style={{ color: "#2563eb" }} /> Placement Statistics
+                            </h3>
+                            <button className="sj-stats-close" onClick={() => setShowStats(false)} aria-label="Close">
                                 <FaTimes />
                             </button>
                         </div>
@@ -266,7 +398,7 @@ const PlacementJourney = () => {
                                 </div>
                             </div>
 
-                            <div className="sj-charts-row" style={{ marginTop: '2rem' }}>
+                            <div className="sj-charts-row" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
                                 <div className="sj-chart-card">
                                     <h3><FaChartPie /> Placement Summary</h3>
                                     <div className="sj-chart-wrapper">
@@ -299,12 +431,12 @@ const PlacementJourney = () => {
                     <div className="sj-rounds-modal" onClick={(e) => e.stopPropagation()}>
                         <div className="sj-stats-modal-header">
                             <div>
-                                <h3 style={{ fontSize: '1.4rem' }}>{selectedCompany.companyName}</h3>
-                                <p style={{ color: '#93c5fd', fontSize: '0.9rem', marginTop: '0.2rem' }}>
+                                <h3 style={{ fontSize: '1.3rem', color: '#182334' }}>{selectedCompany.companyName}</h3>
+                                <p style={{ color: '#2563eb', fontSize: '0.9rem', marginTop: '0.2rem', marginBottom: 0, fontWeight: 500 }}>
                                     {selectedCompany.position} {selectedCompany.role && ` — ${selectedCompany.role}`}
                                 </p>
                             </div>
-                            <button className="sj-stats-close" onClick={() => setSelectedCompany(null)}>
+                            <button className="sj-stats-close" onClick={() => setSelectedCompany(null)} aria-label="Close">
                                 <FaTimes />
                             </button>
                         </div>
@@ -313,7 +445,19 @@ const PlacementJourney = () => {
                             <div className="sj-detail-info">
                                 <div className="sj-detail-item">
                                     <span className="sj-detail-label">Interview Date</span>
-                                    <span className="sj-detail-value">{selectedCompany.interviewDate || "Not Scheduled"}</span>
+                                    <span className="sj-detail-value">{selectedCompany.interviewDate || "Not Specified"}</span>
+                                </div>
+                                <div className="sj-detail-item">
+                                    <span className="sj-detail-label">CTC</span>
+                                    <span className="sj-detail-value">{selectedCompany.ctc ? `${selectedCompany.ctc} LPA` : "Not Specified"}</span>
+                                </div>
+                                <div className="sj-detail-item">
+                                    <span className="sj-detail-label">Location</span>
+                                    <span className="sj-detail-value">{selectedCompany.jobLocation || "Not Specified"}</span>
+                                </div>
+                                <div className="sj-detail-item">
+                                    <span className="sj-detail-label">Type</span>
+                                    <span className="sj-detail-value">{selectedCompany.recruitmentType || "On Campus"}</span>
                                 </div>
                                 <div className="sj-detail-item">
                                     <span className="sj-detail-label">Current Status</span>
@@ -323,9 +467,9 @@ const PlacementJourney = () => {
                                 </div>
                             </div>
 
-                            <div className="sj-rounds-section" style={{ marginTop: '1rem' }}>
-                                <h4 style={{ color: '#fff', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <FaCheckCircle style={{ color: '#10b981' }} /> Round-wise Progress
+                            <div className="sj-rounds-section" style={{ marginTop: '0.5rem' }}>
+                                <h4 style={{ color: '#182334', marginBottom: '0.85rem', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem' }}>
+                                    <FaCheckCircle style={{ color: '#059669' }} /> Round-wise Progress
                                 </h4>
                                 <div className="sj-rounds-detailed-grid">
                                     {selectedCompany.totalRounds &&

@@ -198,7 +198,10 @@ const AnalyticsView = ({
                 try {
                   await exportAnalyticsPdf(analyticsRef.current, overallFileName, {
                     orientation: "portrait",
-                    singlePage: true,
+                    singlePage: false,
+                    title: "Velammal College of Engineering and Technology",
+                    subtitle: "Department of Computer Science and Engineering",
+                    batchLabel: `${Number(year) - 4}-${year}`,
                   });
                 } finally {
                   setIsExporting(false);
@@ -439,68 +442,84 @@ const AnalyticsView = ({
         </div>
       )}
 
-      {/* CTC Analytics (only shows metrics when recorded CTC exists) */}
+      {/* CTC Analytics (prioritizes Student Selected Offer CTC, with Company-level as secondary) */}
       <div className="analytics-card" data-pdf-section>
         <h3>CTC Analytics (Annual LPA)</h3>
-        {!companyCtc || companyCtc.recordedCount === 0 ? (
-          <p style={{ margin: "0.5rem 0 0", color: "#6b7280", fontSize: "0.88rem" }}>
-            No CTC values recorded yet. Add annual CTC (in LPA) via Edit Company to view salary analytics.
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            <div style={{ fontSize: "0.78rem", color: "#4b5563" }}>
-              Company-level CTC coverage: <strong>{companyCtc.recordedCount}</strong> of{" "}
-              <strong>{overall?.totalCompanies ?? companies.length}</strong> companies
-            </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                gap: "0.85rem",
-              }}
-            >
-              {[
-                { label: "Highest CTC", value: `${companyCtc.highest} LPA` },
-                { label: "Lowest CTC", value: `${companyCtc.lowest} LPA` },
-                { label: "Average CTC", value: `${companyCtc.average} LPA` },
-                { label: "Median CTC", value: `${companyCtc.median} LPA` },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="stat-item"
-                  style={{
-                    margin: 0,
-                    padding: "0.85rem 0.9rem",
-                    width: "100%",
-                    minWidth: 0,
-                    boxSizing: "border-box",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    textAlign: "center",
-                    minHeight: "82px",
-                  }}
-                >
-                  <p className="stat-label" style={{ margin: "0 0 0.3rem", fontSize: "0.82rem", lineHeight: 1.25 }}>
-                    {item.label}
-                  </p>
-                  <p className="stat-value" style={{ margin: 0, fontSize: "1.4rem", fontWeight: 700, lineHeight: 1.2 }}>
-                    {item.value}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            {studentCtc && studentCtc.recordedCount > 0 && (
-              <div style={{ fontSize: "0.82rem", color: "#374151", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.65rem 0.9rem" }}>
-                <strong>Student Selected Offer CTC</strong> ({studentCtc.recordedCount} offers with CTC): Highest{" "}
-                <strong>{studentCtc.highest} LPA</strong> • Lowest <strong>{studentCtc.lowest} LPA</strong> • Average{" "}
-                <strong>{studentCtc.average} LPA</strong> • Median <strong>{studentCtc.median} LPA</strong>
+        {(() => {
+          const hasStudentCtc = studentCtc && studentCtc.recordedCount > 0;
+          const hasCompanyCtc = companyCtc && companyCtc.recordedCount > 0;
+          const primaryCtc = hasStudentCtc ? studentCtc : companyCtc;
+          if (!primaryCtc || primaryCtc.recordedCount === 0) {
+            return (
+              <p style={{ margin: "0.5rem 0 0", color: "#6b7280", fontSize: "0.88rem" }}>
+                No CTC values recorded yet. Add annual CTC (in LPA) via Edit Company to view salary analytics.
+              </p>
+            );
+          }
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div style={{ fontSize: "0.78rem", color: "#4b5563" }}>
+                {hasStudentCtc ? (
+                  <>
+                    Based on <strong>{studentCtc.recordedCount}</strong> student selected offers with recorded CTC
+                  </>
+                ) : (
+                  <>
+                    Company-level CTC coverage: <strong>{companyCtc.recordedCount}</strong> of{" "}
+                    <strong>{overall?.totalCompanies ?? companies.length}</strong> companies
+                  </>
+                )}
               </div>
-            )}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                  gap: "0.85rem",
+                }}
+              >
+                {[
+                  { label: "Highest CTC", value: `${primaryCtc.highest} LPA` },
+                  { label: "Lowest CTC", value: `${primaryCtc.lowest} LPA` },
+                  { label: "Average CTC", value: `${primaryCtc.average} LPA` },
+                  { label: "Median CTC", value: `${primaryCtc.median} LPA` },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="stat-item"
+                    style={{
+                      margin: 0,
+                      padding: "0.85rem 0.9rem",
+                      width: "100%",
+                      minWidth: 0,
+                      boxSizing: "border-box",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      textAlign: "center",
+                      minHeight: "82px",
+                    }}
+                  >
+                    <p className="stat-label" style={{ margin: "0 0 0.3rem", fontSize: "0.82rem", lineHeight: 1.25 }}>
+                      {item.label}
+                    </p>
+                    <p className="stat-value" style={{ margin: 0, fontSize: "1.4rem", fontWeight: 700, lineHeight: 1.2 }}>
+                      {item.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
 
-            {companyCtc.bands?.length > 0 && (
+              {hasStudentCtc && hasCompanyCtc && (
+                <div style={{ fontSize: "0.82rem", color: "#374151", background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "0.65rem 0.9rem" }}>
+                  <strong>All Visiting Companies CTC</strong> ({companyCtc.recordedCount} of{" "}
+                  {overall?.totalCompanies ?? companies.length} companies): Highest{" "}
+                  <strong>{companyCtc.highest} LPA</strong> • Lowest <strong>{companyCtc.lowest} LPA</strong> • Average{" "}
+                  <strong>{companyCtc.average} LPA</strong> • Median <strong>{companyCtc.median} LPA</strong>
+                </div>
+              )}
+
+              {companyCtc?.bands?.length > 0 && (
               <div className="chart-container" style={{ maxHeight: "240px" }}>
                 <Bar
                   data={{
@@ -536,8 +555,9 @@ const AnalyticsView = ({
                 />
               </div>
             )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

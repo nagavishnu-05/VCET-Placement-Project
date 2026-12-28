@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { FaTimes, FaUserGraduate, FaListAlt, FaPencilAlt } from "react-icons/fa";
 import { API_BASE_URL, getAdminAuthHeaders } from "../../config/api";
 import CustomDropdown from "../../components/CustomDropdown";
+import TechnicalProfilesSection from "../../components/TechnicalProfilesSection";
 
 const statusBadgeStyle = (status) => {
   const map = {
@@ -444,6 +445,24 @@ const StudentDetailsPopup = ({
                   <div><strong>Mobile:</strong> {fetchedStudent.studentMobileNumber || "—"}</div>
                   <div><strong>Placement Interest:</strong> {fetchedStudent.studentPlacementInterest || "—"}</div>
                 </div>
+              </div>
+
+              {/* Compact Technical Profiles (LeetCode & GitHub) */}
+              <div style={{ border: "1px solid #e5e7eb", borderRadius: "10px", padding: "0.85rem", background: "#ffffff" }}>
+                <h3 style={{ margin: "0 0 0.6rem", fontSize: "0.92rem", color: "#111827" }}>
+                  Technical Profiles
+                </h3>
+                <TechnicalProfilesSection
+                  compact
+                  year={year}
+                  apiBase={`${API_BASE_URL}/api/student/${fetchedStudent._id}`}
+                  getHeaders={getAdminAuthHeaders}
+                  initialLinks={fetchedStudent.technicalProfiles || {}}
+                  onLinksSaved={(updated) => {
+                    const merged = { ...fetchedStudent, technicalProfiles: updated };
+                    if (onStudentUpdated) onStudentUpdated(merged);
+                  }}
+                />
               </div>
 
               {onViewCompanyRounds && (

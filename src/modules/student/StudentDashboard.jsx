@@ -13,7 +13,9 @@ import {
     FaTrophy,
 } from "react-icons/fa";
 
-const API_BASE = "https://vcetplacement.onrender.com/api/student-portal";
+import { API_BASE_URL } from "../../config/api";
+
+const API_BASE = `${API_BASE_URL}/api/student-portal`;
 
 const StudentDashboard = () => {
     const [profile, setProfile] = useState(null);

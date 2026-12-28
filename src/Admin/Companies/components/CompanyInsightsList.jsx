@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { FaEye, FaFileExcel } from "react-icons/fa";
+import { FaEye, FaFileExcel, FaCheck, FaTimes } from "react-icons/fa";
 import axios from "axios";
 import * as XLSX from "xlsx";
 import Loader from "../../../components/Loader";
 import { API_BASE_URL } from "../../../config/api";
+import { sanitizeExportRow } from "../../../utils/excelExportSafety";
 
 const CompanyInsightsList = ({
   companies,
@@ -20,34 +21,40 @@ const CompanyInsightsList = ({
       const shortlisted = res.data || [];
       const totalRounds = company.rounds || 0;
 
-      const roundsStudentNames = [];
-      for (let i = 1; i <= totalRounds; i++) {
-        const key = `round${i}`;
-        const names = (shortlisted
-          .filter((entry) => entry.rounds?.[key] === true || entry.rounds?.[key] === "selected" || entry.rounds?.[key] === "Accepted" || entry.rounds?.[key] === "accepted")
-          .map((entry) => {
-            const student = entry.studentId || {};
-            return student.studentName || student.studentRegisterNumber || "Unknown";
-          })
-        );
-        roundsStudentNames.push(names);
-      }
+      const exportRows = shortlisted
+        .filter((entry) => entry.studentId)
+        .sort((a, b) =>
+          String(a.studentId?.studentRegisterNumber ?? "").localeCompare(
+            String(b.studentId?.studentRegisterNumber ?? ""),
+            undefined,
+            { numeric: true }
+          )
+        )
+        .map((entry, idx) => {
+          const student = entry.studentId || {};
+          const row = {
+            "S. No.": idx + 1,
+            "Reg. No.": student.studentRegisterNumber ?? "",
+            Name: student.studentName || "Unknown",
+          };
+          for (let i = 1; i <= totalRounds; i++) {
+            const key = `round${i}`;
+            const val = entry.rounds?.[key];
+            row[`Round ${i}`] =
+              val === true || val === "selected" || val === "Accepted" || val === "accepted"
+                ? "Selected"
+                : val === false || val === "rejected"
+                ? "Rejected"
+                : "Pending";
+          }
+          row["Final Status"] = entry.finalResult === true ? "Selected" : "Rejected";
+          row["Role / Outcome"] = entry.studentRole || "";
+          row["Recruitment Type"] = company.recruitmentType || "On Campus";
+          if (company.ctc) row["CTC (LPA)"] = company.ctc;
+          return sanitizeExportRow(row);
+        });
 
-      const header = ["S. No."];
-      for (let i = 1; i <= totalRounds; i++) header.push(`Round ${i}`);
-
-      const maxLen = roundsStudentNames.reduce((m, arr) => Math.max(m, arr.length), 0);
-      const rows = [];
-      for (let r = 0; r < maxLen; r++) {
-        const row = [r + 1];
-        for (let c = 0; c < roundsStudentNames.length; c++) {
-          row.push(roundsStudentNames[c][r] || "");
-        }
-        rows.push(row);
-      }
-
-      const aoa = [header, ...rows];
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Round Details");
       const fileName = `${company.name} - Round Details.xlsx`;
@@ -61,64 +68,177 @@ const CompanyInsightsList = ({
   };
 
   return (
-    <div className="admin-companies-grid">
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+        gap: "0.95rem",
+        alignItems: "start",
+      }}
+    >
       {companies.map((company) => {
         const stats = companyRoundStats[company._id] || { rounds: {}, totalStudents: 0 };
+        const roundEntries = Object.entries(stats.rounds);
         return (
-          <div key={company._id} className="admin-company-card" style={{ cursor: 'default' }}>
-            <div className="admin-company-header">
-              <h3 className="admin-company-black">{company.name.toUpperCase()}</h3>
-              <div>
+          <div
+            key={company._id}
+            style={{
+              background: "#ffffff",
+              border: "1px solid #cbd5e1",
+              borderRadius: "14px",
+              padding: "0.95rem 1.05rem",
+              boxShadow: "0 2px 8px rgba(15, 23, 42, 0.05)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.6rem",
+              minWidth: 0,
+              boxSizing: "border-box",
+            }}
+          >
+            {/* Header with wrapped company name + pinned action icons */}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: "0.98rem",
+                  fontWeight: 700,
+                  color: "#182334",
+                  lineHeight: 1.25,
+                  minWidth: 0,
+                  wordBreak: "break-word",
+                }}
+              >
+                {company.name.toUpperCase()}
+              </h3>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "0.2rem", flexShrink: 0 }}>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedAnalyticsCompany(company);
                     setShowCompanyAnalytics(true);
                   }}
                   title="View Company Analytics"
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px' }}
+                  aria-label={`View analytics for ${company.name}`}
+                  style={{ background: "transparent", border: "none", cursor: "pointer", padding: "4px", display: "inline-flex" }}
                 >
-                  <FaEye style={{ width: '18px', height: '18px', color: '#3b82f6' }} />
+                  <FaEye style={{ width: "16px", height: "16px", color: "#2563eb" }} />
                 </button>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleExportRoundDetails(company);
                   }}
                   title="Export Round Details to Excel"
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '6px' }}
+                  aria-label={`Export round details for ${company.name}`}
+                  style={{ background: "transparent", border: "none", cursor: "pointer", padding: "4px", display: "inline-flex" }}
                 >
-                  <FaFileExcel style={{ width: '18px', height: '18px', color: '#16a34a' }} />
+                  <FaFileExcel style={{ width: "16px", height: "16px", color: "#15803d" }} />
                 </button>
               </div>
             </div>
-            <div className="admin-company-details">
-              <p className="admin-company-black"><strong>Position:</strong> <span>{company.position}</span></p>
-              <p className="admin-company-black"><strong>Interview Date:</strong> <span>{company.interviewDate}</span></p>
-              <div className="admin-round-stats-grid">
-                {Object.entries(stats.rounds).map(([roundKey, roundStats]) => (
-                  <div key={roundKey} className="admin-round-stat-item">
-                    <div className="admin-round-stat-header">
-                      <span className="admin-round-name">{roundKey.charAt(0).toUpperCase() + roundKey.slice(1)}</span>
-                    </div>
-                    <div className="admin-round-stat-numbers">
-                      <div className="admin-stat-item selected">
-                        <span className="admin-stat-label">Selected:</span>
-                        <span className="admin-stat-value">{roundStats.selected}</span>
-                      </div>
-                      <div className="admin-stat-item rejected">
-                        <span className="admin-stat-label">Rejected:</span>
-                        <span className="admin-stat-value">{roundStats.rejected}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+
+            {/* Compact metadata + inline Total Students badge */}
+            <div style={{ fontSize: "0.8rem", color: "#475569", display: "flex", flexDirection: "column", gap: "0.25rem", lineHeight: 1.3 }}>
+              <div style={{ wordBreak: "break-word" }}>
+                <strong style={{ color: "#1e293b" }}>Position:</strong> {company.position || "—"}
               </div>
-              <div className="admin-total-students">
-                <span className="admin-total-label">Total Students:</span>
-                <span className="admin-total-value">{stats.totalStudents}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.35rem" }}>
+                <span>
+                  <strong style={{ color: "#1e293b" }}>Date:</strong> {company.interviewDate || "—"}
+                </span>
+                <span
+                  style={{
+                    fontSize: "0.74rem",
+                    fontWeight: 700,
+                    padding: "0.14rem 0.5rem",
+                    borderRadius: "999px",
+                    background: "#eff6ff",
+                    color: "#1e40af",
+                    border: "1px solid #bfdbfe",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Total: {stats.totalStudents}
+                </span>
               </div>
             </div>
+
+            {/* Compact Round Progress Cards */}
+            {roundEntries.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.42rem", marginTop: "0.15rem" }}>
+                {roundEntries.map(([roundKey, roundStats]) => {
+                  const selected = Number(roundStats.selected || 0);
+                  const rejected = Number(roundStats.rejected || 0);
+                  const total = selected + rejected;
+                  const selPct = total > 0 ? (selected / total) * 100 : 0;
+                  const rejPct = total > 0 ? (rejected / total) * 100 : 0;
+                  const label = roundKey.replace(/^round/i, "Round ");
+                  const displayLabel = label.charAt(0).toUpperCase() + label.slice(1);
+
+                  return (
+                    <div
+                      key={roundKey}
+                      style={{
+                        background: "#f8fafc",
+                        border: "1px solid #e2e8f0",
+                        borderRadius: "8px",
+                        padding: "0.42rem 0.6rem",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.3rem",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.78rem" }}>
+                        <span style={{ fontWeight: 600, color: "#1e293b" }}>{displayLabel}</span>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.65rem", fontWeight: 700 }}>
+                          <span style={{ color: "#15803d", display: "inline-flex", alignItems: "center", gap: "0.2rem" }}>
+                            {selected} <FaCheck style={{ fontSize: "0.65rem" }} />
+                          </span>
+                          <span style={{ color: "#dc2626", display: "inline-flex", alignItems: "center", gap: "0.2rem" }}>
+                            {rejected} <FaTimes style={{ fontSize: "0.68rem" }} />
+                          </span>
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "6px",
+                          borderRadius: "999px",
+                          background: "#cbd5e1",
+                          overflow: "hidden",
+                          display: "flex",
+                        }}
+                      >
+                        {total > 0 && (
+                          <>
+                            <div
+                              style={{
+                                width: `${selPct}%`,
+                                height: "100%",
+                                background: "#16a34a",
+                              }}
+                            />
+                            <div
+                              style={{
+                                width: `${rejPct}%`,
+                                height: "100%",
+                                background: "#ef4444",
+                              }}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ fontSize: "0.78rem", color: "#64748b", padding: "0.25rem 0" }}>
+                No round records yet.
+              </div>
+            )}
           </div>
         );
       })}

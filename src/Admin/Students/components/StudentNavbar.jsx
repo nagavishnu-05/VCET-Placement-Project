@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import {
   FaBuilding,
+  FaCode,
   FaSignOutAlt,
   FaUsers
 } from "react-icons/fa";
@@ -26,6 +27,13 @@ const StudentNavbar = ({
       >
         <FaBuilding className="admin-nav-icon" />
         Manage Companies
+      </Link>
+      <Link
+        to="/admin/technical-profiles"
+        className="admin-nav-button manage-companies"
+      >
+        <FaCode className="admin-nav-icon" />
+        Technical Profiles
       </Link>
       <button className="admin-nav-button logout" onClick={handleLogout}>
         <FaSignOutAlt className="admin-nav-icon" />
