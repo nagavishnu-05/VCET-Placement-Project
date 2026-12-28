@@ -86,12 +86,33 @@ const ManageCompanies = () => {
   const [companiesWithRound1, setCompaniesWithRound1] = useState(0);
   const [averageSuccessRate, setAverageSuccessRate] = useState(0);
   const [totalPlacedStudents, setTotalPlacedStudents] = useState({ count: 0, loading: true });
+  const [analyticsSummary, setAnalyticsSummary] = useState(null);
+  const [analyticsError, setAnalyticsError] = useState(false);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [maxRounds, setMaxRounds] = useState(5);
 
-  // Debug log for totalPlacedStudents state changes
+  const fetchAnalyticsSummary = useCallback(async () => {
+    if (!year) return;
+    setAnalyticsLoading(true);
+    setAnalyticsError(false);
+    try {
+      const res = await axios.get(
+        `${API_BASE_URL}/api/shortlist/analytics-summary?year=${year}`,
+        { headers: getAdminAuthHeaders() }
+      );
+      setAnalyticsSummary(res.data);
+    } catch (err) {
+      console.error("Error fetching analytics summary:", err);
+      setAnalyticsError(true);
+      setAnalyticsSummary(null);
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [year]);
+
   useEffect(() => {
-    console.log("🔔 totalPlacedStudents state changed:", totalPlacedStudents);
-  }, [totalPlacedStudents]);
+    fetchAnalyticsSummary();
+  }, [fetchAnalyticsSummary, reloadTrigger]);
 
   const fetchCompanyRoundStats = useCallback(async (companyId) => {
     console.log(`Fetching stats for company ${companyId}`); // Debug log
@@ -765,6 +786,7 @@ const ManageCompanies = () => {
       toast.success("Company updated successfully");
       setEditingCompany(null);
       setShowForm(false);
+      fetchAnalyticsSummary();
     } catch (error) {
       const msg = error.response?.data?.error || "Failed to update company";
       toast.error(msg);
@@ -1268,6 +1290,9 @@ const ManageCompanies = () => {
         generatePlacedStudentsMessage={generatePlacedStudentsMessage}
         generateOverallStatsMessage={generateOverallStatsMessage}
         year={year}
+        analyticsSummary={analyticsSummary}
+        analyticsLoading={analyticsLoading}
+        analyticsError={analyticsError}
       />
 
       <StudentRoundsPopup

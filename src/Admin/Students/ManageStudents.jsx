@@ -9,6 +9,7 @@ import CollegeHeader from "../Companies/components/CollegeHeader";
 import StudentNavbar from "./components/StudentNavbar";
 import StudentTable from "./components/StudentTable";
 import StudentRoundsModal from "./components/StudentRoundsModal";
+import StudentBulkUpdateModal from "./components/StudentBulkUpdateModal";
 import StudentDetailsPopup from "../components/StudentDetailsPopup";
 import Loader from "../../components/Loader";
 import { API_BASE_URL, getAdminAuthHeaders, clearAdminSession } from "../../config/api";
@@ -25,6 +26,9 @@ const ManageStudents = () => {
 
   const [showRoundDetails, setShowRoundDetails] = useState(false);
   const [detailStudent, setDetailStudent] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [placedStudentIds, setPlacedStudentIds] = useState(new Set());
+  const [showBulkUpdateModal, setShowBulkUpdateModal] = useState(false);
   const [companies, setCompanies] = useState([]);
   const [studentInformationsDetail, setStudentInformationDetail] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,22 +45,32 @@ const ManageStudents = () => {
     window.location.href = "/";
   };
 
+  const fetchStudents = async () => {
+    setIsLoading(true);
+    try {
+      const [studentsRes, summaryRes] = await Promise.all([
+        axios.get(`${API_BASE_URL}/api/student/getStudentInfo?year=${year}`),
+        axios
+          .get(`${API_BASE_URL}/api/shortlist/analytics-summary?year=${year}`, {
+            headers: getAdminAuthHeaders(),
+          })
+          .catch(() => ({ data: null })),
+      ]);
+      setStudentInformationDetail(studentsRes.data);
+      if (Array.isArray(summaryRes?.data?.placedStudentIds)) {
+        setPlacedStudentIds(new Set(summaryRes.data.placedStudentIds.map(String)));
+      }
+    } catch (e) {
+      console.log(e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   // Fetch Student Info
   useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const res = await axios.get(
-          `${API_BASE_URL}/api/student/getStudentInfo?year=${year}`
-        );
-        setStudentInformationDetail(res.data);
-      } catch (e) {
-        console.log(e);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
+    fetchStudents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year]);
 
   useEffect(() => {
@@ -397,10 +411,14 @@ const ManageStudents = () => {
             studentInformationsDetail={studentInformationsDetail}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            placedStudentIds={placedStudentIds}
             handleViewRounds={handleViewRounds}
             handleViewDetails={(student) => setDetailStudent(student)}
             handleExportStudentRounds={handleExportStudentRounds}
             handleExportAllStudents={handleExportAllStudents}
+            onOpenBulkUpdate={() => setShowBulkUpdateModal(true)}
           />
         </div>
 
@@ -421,6 +439,19 @@ const ManageStudents = () => {
           initialStudent={detailStudent}
           year={year}
           onViewCompanyRounds={(stu) => handleViewRounds(stu)}
+          onStudentUpdated={(updated) => {
+            setStudentInformationDetail((prev) =>
+              prev.map((s) => (String(s._id) === String(updated._id) ? updated : s))
+            );
+            setDetailStudent(updated);
+          }}
+        />
+
+        <StudentBulkUpdateModal
+          isOpen={showBulkUpdateModal}
+          onClose={() => setShowBulkUpdateModal(false)}
+          year={year}
+          onSuccess={() => fetchStudents()}
         />
       </div>
       {/* Added Loader UI */}

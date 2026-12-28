@@ -52,7 +52,15 @@ const PlacementInsights = () => {
         );
     }
 
-    const totalPlaced = companies.reduce((sum, c) => sum + c.placedCount, 0);
+    const uniquePlacedStudents = new Set();
+    companies.forEach((c) => {
+        (c.placedStudents || []).forEach((s) => {
+            if (s.registerNumber !== undefined && s.registerNumber !== null) {
+                uniquePlacedStudents.add(String(s.registerNumber));
+            }
+        });
+    });
+    const totalPlaced = uniquePlacedStudents.size;
 
     return (
         <StudentLayout>

@@ -3,6 +3,7 @@ import { FaEye, FaFileExcel } from "react-icons/fa";
 import axios from "axios";
 import * as XLSX from "xlsx";
 import Loader from "../../../components/Loader";
+import { API_BASE_URL } from "../../../config/api";
 
 const CompanyInsightsList = ({
   companies,
@@ -15,7 +16,7 @@ const CompanyInsightsList = ({
   const handleExportRoundDetails = async (company) => {
     setIsLoading(true);
     try {
-      const res = await axios.get(`https://vcetplacement.onrender.com/api/shortlist/getshortlist/${year}/${company._id}`);
+      const res = await axios.get(`${API_BASE_URL}/api/shortlist/getshortlist/${year}/${company._id}`);
       const shortlisted = res.data || [];
       const totalRounds = company.rounds || 0;
 

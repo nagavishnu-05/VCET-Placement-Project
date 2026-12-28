@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { FaTimes, FaUserGraduate, FaListAlt } from "react-icons/fa";
+import { toast } from "react-toastify";
+import { FaTimes, FaUserGraduate, FaListAlt, FaPencilAlt } from "react-icons/fa";
 import { API_BASE_URL, getAdminAuthHeaders } from "../../config/api";
+import CustomDropdown from "../../components/CustomDropdown";
 
 const statusBadgeStyle = (status) => {
   const map = {
@@ -19,6 +21,20 @@ const statusBadgeStyle = (status) => {
   };
 };
 
+const toEditForm = (s) => ({
+  studentName: s?.studentName ?? "",
+  studentEmailID: s?.studentEmailID ?? "",
+  studentMobileNumber: s?.studentMobileNumber ?? "",
+  studentTenthPercentage: s?.studentTenthPercentage ?? "",
+  studentTwelthPercentage: s?.studentTwelthPercentage ?? "",
+  studentDiploma: s?.studentDiploma ?? "",
+  studentUGCGPA: s?.studentUGCGPA ?? "",
+  studentCurrentArrears: s?.studentCurrentArrears ?? 0,
+  studentHistoryOfArrears: s?.studentHistoryOfArrears ?? 0,
+  studentPlacementInterest:
+    String(s?.studentPlacementInterest || "").trim().toLowerCase() === "no" ? "No" : "Yes",
+});
+
 const StudentDetailsPopup = ({
   isOpen,
   onClose,
@@ -26,10 +42,14 @@ const StudentDetailsPopup = ({
   initialStudent = null,
   year,
   onViewCompanyRounds,
+  onStudentUpdated,
 }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [data, setData] = useState(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState(toEditForm(null));
+  const [isSaving, setIsSaving] = useState(false);
   const activeRequestRef = useRef(0);
 
   useEffect(() => {
@@ -39,13 +59,14 @@ const StudentDetailsPopup = ({
       setData(null);
       setError("");
       setLoading(false);
+      setIsEditing(false);
       return;
     }
 
-    // Immediately clear any previously fetched student details before requesting new data
     setData(null);
     setError("");
     setLoading(true);
+    setIsEditing(false);
 
     const controller = new AbortController();
 
@@ -59,7 +80,6 @@ const StudentDetailsPopup = ({
           }
         );
 
-        // Ignore stale or outdated responses
         if (requestId !== activeRequestRef.current) return;
 
         const fetchedId = res.data?.student?._id ? String(res.data.student._id) : null;
@@ -98,13 +118,11 @@ const StudentDetailsPopup = ({
 
   if (!isOpen || !studentId) return null;
 
-  // Guard: only use fetched data when it strictly matches the currently requested studentId
   const isDataForCurrentStudent =
     Boolean(data?.student?._id) && String(data.student._id) === String(studentId);
   const fetchedStudent = isDataForCurrentStudent ? data.student : null;
   const overview = isDataForCurrentStudent ? data.overview : null;
 
-  // Immediate identity source from the clicked table row, enriched once fetchedStudent matches
   const rowStudent =
     initialStudent && String(initialStudent._id) === String(studentId) ? initialStudent : null;
   const displayName = fetchedStudent?.studentName || rowStudent?.studentName || "Student Details";
@@ -113,6 +131,48 @@ const StudentDetailsPopup = ({
   const displayBranch = fetchedStudent?.studentBranch || rowStudent?.studentBranch || null;
   const displayGradYear =
     fetchedStudent?.studentGraduationYear || rowStudent?.studentGraduationYear || year || null;
+
+  const startEditing = () => {
+    if (!fetchedStudent) return;
+    setEditForm(toEditForm(fetchedStudent));
+    setIsEditing(true);
+  };
+
+  const handleSaveStudent = async (e) => {
+    e.preventDefault();
+    if (isSaving || !fetchedStudent) return;
+    setIsSaving(true);
+    try {
+      const payload = {
+        studentName: editForm.studentName,
+        studentEmailID: editForm.studentEmailID,
+        studentMobileNumber: editForm.studentMobileNumber,
+        studentTenthPercentage: editForm.studentTenthPercentage,
+        studentTwelthPercentage: editForm.studentTwelthPercentage,
+        studentDiploma: editForm.studentDiploma,
+        studentUGCGPA: editForm.studentUGCGPA,
+        studentCurrentArrears: editForm.studentCurrentArrears,
+        studentHistoryOfArrears: editForm.studentHistoryOfArrears,
+        studentPlacementInterest: editForm.studentPlacementInterest,
+      };
+
+      const res = await axios.put(
+        `${API_BASE_URL}/api/student/${studentId}?year=${year}`,
+        payload,
+        { headers: getAdminAuthHeaders() }
+      );
+
+      const updatedStudent = res.data;
+      setData((prev) => (prev ? { ...prev, student: updatedStudent } : prev));
+      setIsEditing(false);
+      toast.success("Student details updated successfully");
+      onStudentUpdated?.(updatedStudent);
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update student details");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <div className="admin-modal-overlay" style={{ zIndex: 1200 }} onClick={onClose}>
@@ -139,9 +199,36 @@ const StudentDetailsPopup = ({
               </p>
             )}
           </div>
-          <button className="admin-modal-close" onClick={onClose} aria-label="Close student details">
-            <FaTimes />
-          </button>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "0.75rem" }}>
+            {fetchedStudent && !isEditing && (
+              <button
+                type="button"
+                onClick={startEditing}
+                title="Edit Student Details"
+                aria-label="Edit Student Details"
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  boxShadow: "none",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#374151",
+                  fontSize: "0.95rem",
+                  lineHeight: 1,
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.color = "#2563eb"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = "#374151"; }}
+              >
+                <FaPencilAlt />
+              </button>
+            )}
+            <button className="admin-modal-close" onClick={onClose} aria-label="Close student details">
+              <FaTimes />
+            </button>
+          </div>
         </div>
 
         <div style={{ padding: "1.25rem", overflowY: "auto", flex: 1 }}>
@@ -165,6 +252,132 @@ const StudentDetailsPopup = ({
             <div style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}>
               No student data available.
             </div>
+          ) : isEditing ? (
+            <form onSubmit={handleSaveStudent} style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>
+                Register Number (<strong>{fetchedStudent.studentRegisterNumber}</strong>), batch, and placement history are protected and cannot be changed here.
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.75rem" }}>
+                <div>
+                  <label style={labelStyle}>Student Name *</label>
+                  <input
+                    type="text"
+                    className="admin-form-input"
+                    required
+                    value={editForm.studentName}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentName: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Email Address</label>
+                  <input
+                    type="email"
+                    className="admin-form-input"
+                    value={editForm.studentEmailID}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentEmailID: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Mobile Number</label>
+                  <input
+                    type="text"
+                    className="admin-form-input"
+                    value={editForm.studentMobileNumber}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentMobileNumber: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>UG CGPA (0–10)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.01"
+                    className="admin-form-input"
+                    value={editForm.studentUGCGPA}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentUGCGPA: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>10th % (0–100)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    className="admin-form-input"
+                    value={editForm.studentTenthPercentage}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentTenthPercentage: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>12th %</label>
+                  <input
+                    type="text"
+                    className="admin-form-input"
+                    value={editForm.studentTwelthPercentage}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentTwelthPercentage: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Diploma %</label>
+                  <input
+                    type="text"
+                    className="admin-form-input"
+                    value={editForm.studentDiploma}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentDiploma: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Current Arrears</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="admin-form-input"
+                    value={editForm.studentCurrentArrears}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentCurrentArrears: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>History of Arrears</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="admin-form-input"
+                    value={editForm.studentHistoryOfArrears}
+                    onChange={(e) => setEditForm((p) => ({ ...p, studentHistoryOfArrears: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle}>Placement Interest</label>
+                  <CustomDropdown
+                    fullWidth
+                    height="40px"
+                    value={editForm.studentPlacementInterest}
+                    onChange={(val) => setEditForm((p) => ({ ...p, studentPlacementInterest: val }))}
+                    options={[
+                      { value: "Yes", label: "Yes" },
+                      { value: "No", label: "No" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="admin-form-actions" style={{ marginTop: "0.5rem" }}>
+                <button type="submit" className="admin-submit-button" disabled={isSaving}>
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </button>
+                <button
+                  type="button"
+                  className="admin-cancel-button"
+                  disabled={isSaving}
+                  onClick={() => setIsEditing(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               {/* Placement Summary */}
@@ -254,6 +467,14 @@ const StudentDetailsPopup = ({
       </div>
     </div>
   );
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: "0.76rem",
+  fontWeight: 600,
+  marginBottom: "0.25rem",
+  color: "#374151",
 };
 
 export default StudentDetailsPopup;

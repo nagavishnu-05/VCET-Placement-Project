@@ -22,7 +22,10 @@ const RoundInsightsModal = ({
   totalPlacedStudents,
   generatePlacedStudentsMessage,
   generateOverallStatsMessage,
-  year
+  year,
+  analyticsSummary,
+  analyticsLoading,
+  analyticsError,
 }) => {
   if (!showRoundInsights) return null;
 
@@ -56,6 +59,9 @@ const RoundInsightsModal = ({
               generatePlacedStudentsMessage={generatePlacedStudentsMessage}
               generateOverallStatsMessage={generateOverallStatsMessage}
               year={year}
+              analyticsSummary={analyticsSummary}
+              analyticsLoading={analyticsLoading}
+              analyticsError={analyticsError}
             />
           ) : showCompanyAnalytics && selectedAnalyticsCompany ? (
             <CompanyAnalyticsView
