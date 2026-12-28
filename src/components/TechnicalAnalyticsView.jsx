@@ -303,6 +303,7 @@ const TechnicalAnalyticsView = ({
                 <div className="sp-hero-reg" style={{ padding: 0, fontSize: compactModal ? "0.8rem" : "0.88rem" }}>
                   @{data?.username || activeUrl.split("/").filter(Boolean).pop()}
                   {data?.lastFetchedIST && ` • Synced ${data.lastFetchedIST} IST`}
+                  {data?.cooldownActive && data?.nextRefreshIST && ` • Next refresh: ${data.nextRefreshIST} IST`}
                   {data?.stale && " (cached)"}
                 </div>
               </div>
