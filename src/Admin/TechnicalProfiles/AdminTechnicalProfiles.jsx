@@ -13,6 +13,7 @@ import {
   FaTimes,
   FaEye,
   FaSort,
+  FaSyncAlt,
 } from "react-icons/fa";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -44,6 +45,7 @@ const AdminTechnicalProfiles = () => {
   const [summary, setSummary] = useState(null);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [linkFilter, setLinkFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("regNo");
@@ -78,6 +80,35 @@ const AdminTechnicalProfiles = () => {
       toast.error(err.response?.data?.error || "Failed to load technical profiles overview.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRefreshAll = async () => {
+    if (!year || refreshing) return;
+    setRefreshing(true);
+    try {
+      const res = await axios.post(
+        `${API_BASE_URL}/api/student/technical-profiles-refresh?year=${year}`,
+        {},
+        { headers: getAdminAuthHeaders() }
+      );
+      setSummary(res.data?.summary || null);
+      setStudents(res.data?.students || []);
+      const stats = res.data?.refreshStats;
+      if (stats) {
+        const parts = [];
+        if (stats.refreshedCount > 0) parts.push(`${stats.refreshedCount} updated`);
+        if (stats.cachedCount > 0) parts.push(`${stats.cachedCount} already up to date`);
+        if (stats.failedCount > 0) parts.push(`${stats.failedCount} unavailable`);
+        toast.success(parts.length ? `Refresh complete: ${parts.join(", ")}.` : "No linked profiles to refresh.");
+      } else {
+        toast.success("Technical profiles refreshed.");
+      }
+    } catch (err) {
+      console.error("Refresh technical profiles error:", err);
+      toast.error(err.response?.data?.error || "Failed to refresh technical profiles.");
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -348,7 +379,35 @@ const AdminTechnicalProfiles = () => {
                 )}
               </div>
 
-              <button className="student-export-btn" onClick={handleExport}>
+              <button
+                type="button"
+                onClick={handleRefreshAll}
+                disabled={refreshing || loading}
+                title="Refresh linked technical profiles (respects cache cooldowns)"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "10px 18px",
+                  fontSize: "15px",
+                  fontWeight: 600,
+                  background: "rgba(255, 255, 255, 0.95)",
+                  color: "#1e293b",
+                  border: "none",
+                  borderRadius: "6px",
+                  boxShadow: "0 2px 4px rgba(0, 0, 0, 0.1)",
+                  marginRight: "16px",
+                  cursor: refreshing || loading ? "not-allowed" : "pointer",
+                  opacity: refreshing ? 0.75 : 1,
+                  whiteSpace: "nowrap",
+                  transition: "background-color 0.2s ease, opacity 0.2s ease",
+                }}
+              >
+                <FaSyncAlt className={refreshing ? "animate-spin" : ""} style={{ fontSize: "14px", color: "#2563eb" }} />
+                {refreshing ? "Refreshing..." : "Refresh"}
+              </button>
+
+              <button className="student-export-btn" onClick={handleExport} style={{ marginRight: 0 }}>
                 <FaFileExcel /> Export Excel
               </button>
             </div>

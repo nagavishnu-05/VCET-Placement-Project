@@ -804,7 +804,7 @@ const TechnicalAnalyticsView = ({
           {data.topLanguages?.length > 0 && (
             <div className="sp-section">
               <h3 className="sp-section-title">Public Repository Language Distribution</h3>
-              <div style={{ height: "220px", padding: "0.85rem", background: "#0d192b", borderRadius: "14px", border: "1px solid #32435c" }}>
+              <div style={{ height: "220px", padding: "0.85rem", background: "#ffffff", borderRadius: "14px", border: "1px solid #cbd5e1", boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)" }}>
                 <Bar
                   data={{
                     labels: data.topLanguages.map((l) => l.name),
@@ -812,8 +812,8 @@ const TechnicalAnalyticsView = ({
                       {
                         label: "Repositories",
                         data: data.topLanguages.map((l) => l.count),
-                        backgroundColor: "rgba(96, 165, 250, 0.72)",
-                        borderColor: "#93c5fd",
+                        backgroundColor: "#18783C",
+                        borderColor: "#14532D",
                         borderWidth: 1,
                         borderRadius: 6,
                       },
@@ -824,8 +824,8 @@ const TechnicalAnalyticsView = ({
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false }, datalabels: { display: false } },
                     scales: {
-                      x: { ticks: { color: "#a9b9cc" }, grid: { color: "rgba(148,163,184,0.14)" } },
-                      y: { beginAtZero: true, ticks: { stepSize: 1, color: "#a9b9cc" }, grid: { color: "rgba(148,163,184,0.14)" } },
+                      x: { ticks: { color: "#334155", font: { weight: 600 } }, grid: { color: "rgba(148,163,184,0.2)" } },
+                      y: { beginAtZero: true, ticks: { stepSize: 1, color: "#475569" }, grid: { color: "rgba(148,163,184,0.25)" } },
                     },
                   }}
                 />
