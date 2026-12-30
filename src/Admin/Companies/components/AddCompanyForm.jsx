@@ -166,7 +166,23 @@ const AddCompanyForm = ({
                   fullWidth
                   height="42px"
                   value={formValues.recruitmentType}
-                  onChange={(val) => setFormValues((prev) => ({ ...prev, recruitmentType: val }))}
+                  onChange={(val) =>
+                    setFormValues((prev) => {
+                      if (!isEditMode && val === "Off Campus") {
+                        return {
+                          ...prev,
+                          recruitmentType: val,
+                          tenth: "0",
+                          twelfth: "0",
+                          diploma: "0",
+                          cgpa: "0",
+                          historyofArrears: "0",
+                          currentArrears: "0",
+                        };
+                      }
+                      return { ...prev, recruitmentType: val };
+                    })
+                  }
                   options={[
                     { value: "On Campus", label: "On Campus" },
                     { value: "Off Campus", label: "Off Campus" },
