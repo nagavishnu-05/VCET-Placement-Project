@@ -88,6 +88,34 @@ const STUDENT_HEADER_MAP = [
   { field: "studentCurrentArrears", aliases: ["current arrears", "current arrear", "standing arrears"] },
   { field: "studentHistoryOfArrears", aliases: ["history of arrears", "history arrears", "hoa"] },
   { field: "studentPlacementInterest", aliases: ["placement interest", "interest"] },
+  {
+    field: "technicalProfiles.leetcode",
+    aliases: [
+      "leetcode",
+      "leetcode url",
+      "leetcode link",
+      "leetcode profile",
+      "leetcode profile url",
+      "leetcode username",
+      "lc url",
+      "lc link",
+      "lc username",
+    ],
+  },
+  {
+    field: "technicalProfiles.github",
+    aliases: [
+      "github",
+      "github url",
+      "github link",
+      "github profile",
+      "github profile url",
+      "github username",
+      "gh url",
+      "gh link",
+      "gh username",
+    ],
+  },
 ];
 
 export function downloadStudentUpdateTemplate() {
@@ -98,6 +126,16 @@ export function downloadStudentUpdateTemplate() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "StudentUpdates");
   XLSX.writeFile(wb, "student_semester_update_template.xlsx");
+}
+
+export function downloadTechnicalProfileUpdateTemplate() {
+  const ws = XLSX.utils.aoa_to_sheet([
+    ["Register Number", "LeetCode Profile", "GitHub Profile"],
+    ["913123104001", "https://leetcode.com/u/username/", "https://github.com/username"],
+  ]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "TechnicalProfiles");
+  XLSX.writeFile(wb, "student_technical_profiles_template.xlsx");
 }
 
 export async function parseStudentUpdatesFromFile(file) {
@@ -134,7 +172,7 @@ export async function parseStudentUpdatesFromFile(file) {
 
   if (matchedColumns.length === 0) {
     throw new Error(
-      "No supported update columns found. Include at least one column such as UG CGPA, Current Arrears, History of Arrears, Email, Mobile Number, or Placement Interest."
+      "No supported update columns found. Include at least one column such as UG CGPA, Current Arrears, History of Arrears, Email, Mobile Number, Placement Interest, LeetCode Profile, or GitHub Profile."
     );
   }
 
