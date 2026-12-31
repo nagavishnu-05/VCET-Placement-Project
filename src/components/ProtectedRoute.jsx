@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
+import AdminChatbot from '../Admin/components/AdminChatbot';
 
 const ProtectedRoute = ({ children }) => {
     // Check if the admin is logged in by looking for the flag in localStorage
@@ -10,8 +11,13 @@ const ProtectedRoute = ({ children }) => {
         return <Navigate to="/" replace />;
     }
 
-    // If logged in, render the requested component
-    return children;
+    // If logged in, render the requested component + floating Placement Assistant
+    return (
+        <>
+            {children}
+            <AdminChatbot />
+        </>
+    );
 };
 
 export default ProtectedRoute;
