@@ -33,6 +33,32 @@ ChartJS.register(
   ChartDataLabels
 );
 
+const parseInterviewTime = (val) => {
+  if (!val) return null;
+  const s = String(val).trim();
+  // Support DD-MM-YYYY or DD/MM/YYYY safely
+  const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(s);
+  if (dmy) {
+    const t = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  const t = new Date(s).getTime();
+  return Number.isFinite(t) ? t : null;
+};
+
+const sortCompaniesByInterviewDate = (list) => {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => {
+    const ta = parseInterviewTime(a?.interviewDate);
+    const tb = parseInterviewTime(b?.interviewDate);
+    if (ta === null && tb === null) return String(a?.name || "").localeCompare(String(b?.name || ""));
+    if (ta === null) return 1;
+    if (tb === null) return -1;
+    if (tb !== ta) return tb - ta; // Newest interview date first
+    return String(a?.name || "").localeCompare(String(b?.name || ""));
+  });
+};
+
 const ManageCompanies = () => {
   // useEffect(() => {
   //   disableDevTools();
@@ -306,7 +332,7 @@ const ManageCompanies = () => {
         const res = await axios.get(
           `${API_BASE_URL}/api/company/ShowAllcompanies?year=${year}`
         );
-        setCompanies(res.data);
+        setCompanies(sortCompaniesByInterviewDate(res.data));
         console.log("User data fetched:", res.data);
       } catch (error) {
         console.error("Error fetching user data:", error);
@@ -778,7 +804,9 @@ const ManageCompanies = () => {
       );
       const savedCompany = res.data;
       setCompanies((prev) =>
-        prev.map((c) => (c._id === savedCompany._id ? savedCompany : c))
+        sortCompaniesByInterviewDate(
+          prev.map((c) => (c._id === savedCompany._id ? savedCompany : c))
+        )
       );
       setSelectedCompany((prev) =>
         prev && prev._id === savedCompany._id ? savedCompany : prev

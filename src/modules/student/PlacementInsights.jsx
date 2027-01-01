@@ -67,11 +67,33 @@ const PlacementInsights = () => {
     });
     const totalPlaced = uniquePlacedStudents.size;
 
-    const visibleCompanies = companies.filter((c) => {
-        if (typeFilter === "ALL") return true;
-        const t = c.recruitmentType || "On Campus";
-        return t === typeFilter;
-    });
+    const parseInterviewTime = (val) => {
+        if (!val) return null;
+        const s = String(val).trim();
+        const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(s);
+        if (dmy) {
+            const t = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+            return Number.isFinite(t) ? t : null;
+        }
+        const t = new Date(s).getTime();
+        return Number.isFinite(t) ? t : null;
+    };
+
+    const visibleCompanies = companies
+        .filter((c) => {
+            if (typeFilter === "ALL") return true;
+            const t = c.recruitmentType || "On Campus";
+            return t === typeFilter;
+        })
+        .sort((a, b) => {
+            const ta = parseInterviewTime(a?.interviewDate);
+            const tb = parseInterviewTime(b?.interviewDate);
+            if (ta === null && tb === null) return String(a?.name || "").localeCompare(String(b?.name || ""));
+            if (ta === null) return 1;
+            if (tb === null) return -1;
+            if (tb !== ta) return tb - ta;
+            return String(a?.name || "").localeCompare(String(b?.name || ""));
+        });
 
     const onCampusCount = companies.filter((c) => (c.recruitmentType || "On Campus") === "On Campus").length;
     const offCampusCount = companies.filter((c) => c.recruitmentType === "Off Campus").length;
