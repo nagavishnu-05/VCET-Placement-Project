@@ -4,7 +4,6 @@ import CustomDropdown from "../../../components/CustomDropdown";
 
 const EMPTY_FORM = {
   name: "",
-  description: "",
   position: "",
   recruitmentType: "On Campus",
   ctc: "",
@@ -37,7 +36,6 @@ const buildInitialForm = (company) => {
   if (!company) return { ...EMPTY_FORM };
   return {
     name: company.name ?? "",
-    description: company.description ?? "",
     position: company.position ?? "",
     recruitmentType: company.recruitmentType === "Off Campus" ? "Off Campus" : "On Campus",
     ctc: stripLpa(company.ctc),
@@ -107,7 +105,6 @@ const AddCompanyForm = ({
       if (isSaving) return;
       onSaveEdit(editingCompany._id, {
         name: formValues.name,
-        description: formValues.description,
         position: formValues.position,
         recruitmentType: formValues.recruitmentType || null,
         ctc: formValues.ctc === "" ? null : formValues.ctc,
@@ -193,35 +190,19 @@ const AddCompanyForm = ({
 
             <div className="admin-form-row">
               <div className="admin-form-group">
-                <label htmlFor="description">Description</label>
-                <input
-                  type="text"
-                  id="description"
-                  name="description"
-                  required
-                  className="admin-form-input"
-                  placeholder="Enter job description"
-                  value={formValues.description}
-                  onChange={handleChange("description")}
-                />
-              </div>
-
-              <div className="admin-form-group">
-                <label htmlFor="position">Position Recruiting</label>
+                <label htmlFor="position">Position / Role Recruiting</label>
                 <input
                   type="text"
                   id="position"
                   name="position"
                   required
                   className="admin-form-input"
-                  placeholder="Enter position"
+                  placeholder="Enter position / role"
                   value={formValues.position}
                   onChange={handleChange("position")}
                 />
               </div>
-            </div>
 
-            <div className="admin-form-row">
               <div className="admin-form-group">
                 <label htmlFor="ctc">Annual CTC in LPA (Optional)</label>
                 <input
@@ -236,7 +217,9 @@ const AddCompanyForm = ({
                   onChange={handleChange("ctc")}
                 />
               </div>
+            </div>
 
+            <div className="admin-form-row">
               <div className="admin-form-group">
                 <label htmlFor="jobLocation">Job Location (Optional)</label>
                 <input
@@ -249,6 +232,7 @@ const AddCompanyForm = ({
                   onChange={handleChange("jobLocation")}
                 />
               </div>
+              <div className="admin-form-group" aria-hidden="true" />
             </div>
 
             <div className="admin-form-section">

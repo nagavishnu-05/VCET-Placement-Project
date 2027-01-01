@@ -46,18 +46,43 @@ const parseInterviewTime = (val) => {
   return Number.isFinite(t) ? t : null;
 };
 
-const sortCompaniesByInterviewDate = (list) => {
+const parseCtcValue = (val) => {
+  if (val === null || val === undefined) return null;
+  const raw = String(val).replace(/\s*lpa$/i, "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+};
+
+const sortCompaniesList = (list, sortBy = "date_asc") => {
   if (!Array.isArray(list)) return [];
   return [...list].sort((a, b) => {
+    if (sortBy === "name_asc") {
+      return String(a?.name || "").localeCompare(String(b?.name || ""));
+    }
+    if (sortBy === "name_desc") {
+      return String(b?.name || "").localeCompare(String(a?.name || ""));
+    }
+    if (sortBy === "ctc_desc" || sortBy === "ctc_asc") {
+      const ca = parseCtcValue(a?.ctc);
+      const cb = parseCtcValue(b?.ctc);
+      if (ca === null && cb === null) return String(a?.name || "").localeCompare(String(b?.name || ""));
+      if (ca === null) return 1;
+      if (cb === null) return -1;
+      if (ca !== cb) return sortBy === "ctc_desc" ? cb - ca : ca - cb;
+      return String(a?.name || "").localeCompare(String(b?.name || ""));
+    }
     const ta = parseInterviewTime(a?.interviewDate);
     const tb = parseInterviewTime(b?.interviewDate);
     if (ta === null && tb === null) return String(a?.name || "").localeCompare(String(b?.name || ""));
     if (ta === null) return 1;
     if (tb === null) return -1;
-    if (tb !== ta) return tb - ta; // Newest interview date first
+    if (ta !== tb) return sortBy === "date_desc" ? tb - ta : ta - tb;
     return String(a?.name || "").localeCompare(String(b?.name || ""));
   });
 };
+
+const sortCompaniesByInterviewDate = (list) => sortCompaniesList(list, "date_asc");
 
 const ManageCompanies = () => {
   // useEffect(() => {
@@ -77,6 +102,7 @@ const ManageCompanies = () => {
   const [editingCompany, setEditingCompany] = useState(null);
   const [isSavingCompany, setIsSavingCompany] = useState(false);
   const [recruitmentFilter, setRecruitmentFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("date_asc");
   const [detailStudent, setDetailStudent] = useState(null);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showCompanyAnalytics, setShowCompanyAnalytics] = useState(false);
@@ -240,7 +266,6 @@ const ManageCompanies = () => {
     const formDataObj = new FormData(e.target);
     const newCompany = {
       name: formDataObj.get("name"),
-      description: formDataObj.get("description"),
       position: formDataObj.get("position"),
       recruitmentType: formDataObj.get("recruitmentType") || null,
       ctc: formDataObj.get("ctc") || null,
@@ -1234,6 +1259,8 @@ const ManageCompanies = () => {
             setCompanySearchQuery={setCompanySearchQuery}
             recruitmentFilter={recruitmentFilter}
             setRecruitmentFilter={setRecruitmentFilter}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
             setShowForm={(open) => {
               if (open) setEditingCompany(null);
               setShowForm(open);
@@ -1247,18 +1274,21 @@ const ManageCompanies = () => {
           <div className="admin-dashboard-content">
             <div className="admin-companies-list">
               {(() => {
-                const filteredCompanies = companies.filter((company) => {
-                  const matchesSearch = company.name
-                    .toLowerCase()
-                    .includes(companySearchQuery.toLowerCase());
-                  const cType =
-                    company.recruitmentType === "Off Campus"
-                      ? "Off Campus"
-                      : "On Campus";
-                  const matchesType =
-                    recruitmentFilter === "ALL" || cType === recruitmentFilter;
-                  return matchesSearch && matchesType;
-                });
+                const filteredCompanies = sortCompaniesList(
+                  companies.filter((company) => {
+                    const matchesSearch = company.name
+                      .toLowerCase()
+                      .includes(companySearchQuery.toLowerCase());
+                    const cType =
+                      company.recruitmentType === "Off Campus"
+                        ? "Off Campus"
+                        : "On Campus";
+                    const matchesType =
+                      recruitmentFilter === "ALL" || cType === recruitmentFilter;
+                    return matchesSearch && matchesType;
+                  }),
+                  sortBy
+                );
 
                 if (companies.length === 0) {
                   return (

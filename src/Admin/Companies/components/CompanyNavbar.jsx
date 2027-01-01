@@ -7,13 +7,23 @@ import {
   FaUsers,
   FaSearch,
   FaFilter,
-  FaCheck
+  FaCheck,
+  FaSort
 } from "react-icons/fa";
 
 const FILTER_OPTIONS = [
   { value: "ALL", label: "All Companies" },
   { value: "On Campus", label: "On Campus" },
   { value: "Off Campus", label: "Off Campus" },
+];
+
+const SORT_OPTIONS = [
+  { value: "date_asc", label: "Date: Asc to Desc" },
+  { value: "date_desc", label: "Date: Desc to Asc" },
+  { value: "name_asc", label: "Name: A to Z" },
+  { value: "name_desc", label: "Name: Z to A" },
+  { value: "ctc_desc", label: "CTC: High to Low" },
+  { value: "ctc_asc", label: "CTC: Low to High" },
 ];
 
 const CompanyNavbar = ({
@@ -24,6 +34,8 @@ const CompanyNavbar = ({
   setCompanySearchQuery,
   recruitmentFilter = "ALL",
   setRecruitmentFilter,
+  sortBy = "date_asc",
+  setSortBy,
   setShowForm,
   setShowRoundInsights,
   handleLogout
@@ -42,7 +54,7 @@ const CompanyNavbar = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [filterOpen]);
 
-  const isFilterActive = recruitmentFilter !== "ALL";
+  const isFilterActive = recruitmentFilter !== "ALL" || sortBy !== "date_asc";
 
   return (
     <div
@@ -117,16 +129,28 @@ const CompanyNavbar = ({
                         position: "absolute",
                         top: "calc(100% + 6px)",
                         right: 0,
-                        minWidth: "165px",
+                        minWidth: "205px",
                         background: "#ffffff",
                         border: "1px solid #e5e7eb",
-                        borderRadius: "8px",
-                        boxShadow: "0 10px 25px rgba(0, 0, 0, 0.12)",
+                        borderRadius: "10px",
+                        boxShadow: "0 12px 28px rgba(0, 0, 0, 0.14)",
                         zIndex: 50,
                         overflow: "hidden",
-                        padding: "0.25rem 0",
+                        padding: "0.35rem 0",
                       }}
                     >
+                      <div
+                        style={{
+                          padding: "0.25rem 0.85rem",
+                          fontSize: "0.68rem",
+                          fontWeight: 700,
+                          color: "#64748b",
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                        }}
+                      >
+                        Filter
+                      </div>
                       {FILTER_OPTIONS.map((opt) => {
                         const selected = recruitmentFilter === opt.value;
                         return (
@@ -144,21 +168,73 @@ const CompanyNavbar = ({
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "space-between",
-                              padding: "0.5rem 0.85rem",
+                              padding: "0.45rem 0.85rem",
                               background: selected ? "#eff6ff" : "transparent",
                               color: selected ? "#1d4ed8" : "#374151",
                               border: "none",
-                              fontSize: "0.85rem",
+                              fontSize: "0.83rem",
                               fontWeight: selected ? 600 : 500,
                               cursor: "pointer",
                               textAlign: "left",
                             }}
                           >
                             <span>{opt.label}</span>
-                            {selected && <FaCheck style={{ fontSize: "0.75rem" }} />}
+                            {selected && <FaCheck style={{ fontSize: "0.72rem" }} />}
                           </button>
                         );
                       })}
+                      {setSortBy && (
+                        <>
+                          <div style={{ borderTop: "1px solid #e5e7eb", margin: "0.35rem 0" }} />
+                          <div
+                            style={{
+                              padding: "0.25rem 0.85rem",
+                              fontSize: "0.68rem",
+                              fontWeight: 700,
+                              color: "#64748b",
+                              textTransform: "uppercase",
+                              letterSpacing: "0.04em",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.35rem",
+                            }}
+                          >
+                            <FaSort style={{ fontSize: "0.68rem" }} /> Sort By
+                          </div>
+                          {SORT_OPTIONS.map((opt) => {
+                            const selected = sortBy === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                onClick={() => {
+                                  setSortBy(opt.value);
+                                  setFilterOpen(false);
+                                }}
+                                style={{
+                                  width: "100%",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  padding: "0.45rem 0.85rem",
+                                  background: selected ? "#eff6ff" : "transparent",
+                                  color: selected ? "#1d4ed8" : "#374151",
+                                  border: "none",
+                                  fontSize: "0.83rem",
+                                  fontWeight: selected ? 600 : 500,
+                                  cursor: "pointer",
+                                  textAlign: "left",
+                                }}
+                              >
+                                <span>{opt.label}</span>
+                                {selected && <FaCheck style={{ fontSize: "0.72rem" }} />}
+                              </button>
+                            );
+                          })}
+                        </>
+                      )}
                     </div>
                   )}
                 </>
