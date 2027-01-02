@@ -447,4 +447,39 @@
 
 .round-item.final-status .round-label {
     font-weight: bold;
-} 
+}
+
+/* Mobile Responsive Styles for Manage Students & Technical Profiles */
+@media (max-width: 768px) {
+    .manage-students-header {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.75rem !important;
+    }
+
+    .student-header-right {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        justify-content: flex-start;
+    }
+
+    .student-header-right .student-search-container {
+        width: 100% !important;
+        margin-right: 0 !important;
+        flex: 1 1 100%;
+    }
+
+    .student-header-right .student-export-btn {
+        margin-right: 0 !important;
+        flex: 1 1 auto;
+        justify-content: center;
+        padding: 9px 14px;
+        font-size: 14px;
+    }
+
+    .student-table-container {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+}

@@ -58,7 +58,7 @@ const CompanyNavbar = ({
 
   return (
     <div
-      className="admin-navbar"
+      className="admin-navbar company-navbar"
       style={{
         display: "flex",
         justifyContent: "space-between",
@@ -67,7 +67,7 @@ const CompanyNavbar = ({
         gap: "0.75rem",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", flexWrap: "nowrap", minWidth: 0 }}>
+      <div className="company-navbar-left">
         <div className="batch-info" onClick={() => navigate("/AdminDashboard")} style={{ cursor: "pointer", flexShrink: 0 }}>
           <FaBuilding className="admin-nav-icon" />
           <span className="batch-label">
@@ -78,12 +78,13 @@ const CompanyNavbar = ({
           <>
             <div
               ref={filterRef}
-              className="admin-search-container"
+              className="admin-search-container company-search-container"
               style={{ position: "relative", display: "flex", alignItems: "center", flexShrink: 0 }}
             >
               <FaSearch className="admin-search-icon" />
               <input
                 type="text"
+                className="company-search-input"
                 placeholder="Search companies"
                 value={companySearchQuery}
                 onChange={(e) => setCompanySearchQuery(e.target.value)}
@@ -93,7 +94,6 @@ const CompanyNavbar = ({
                   borderRadius: "8px",
                   fontSize: "0.875rem",
                   fontWeight: "600",
-                  width: "215px",
                   transition: "all 0.3s ease"
                 }}
               />
@@ -125,11 +125,13 @@ const CompanyNavbar = ({
                   {filterOpen && (
                     <div
                       role="menu"
+                      className="company-filter-menu"
                       style={{
                         position: "absolute",
                         top: "calc(100% + 6px)",
                         right: 0,
                         minWidth: "205px",
+                        maxWidth: "calc(100vw - 2rem)",
                         background: "#ffffff",
                         border: "1px solid #e5e7eb",
                         borderRadius: "10px",

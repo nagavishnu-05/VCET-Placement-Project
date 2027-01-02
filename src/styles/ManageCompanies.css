@@ -938,67 +938,87 @@ button[title="Round Insights"]:hover {
   border-radius: 4px;
 }
 
+/* Desktop defaults for CompanyNavbar layout hooks */
+.admin-navbar.company-navbar {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+.company-navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.company-search-input {
+  width: 205px;
+}
+
+.admin-navbar.company-navbar .admin-nav-button {
+  padding: 0.78rem 1.15rem;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
 /* Mobile Responsive Styles for Admin Navbar */
 @media (max-width: 768px) {
   .admin-navbar {
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
-    padding: 0.75rem;
-    gap: 1rem;
-    flex-wrap: nowrap !important;
+    padding: 0.75rem !important;
+    gap: 0.6rem !important;
+    flex-wrap: wrap !important;
     justify-content: flex-start !important;
+    align-items: stretch !important;
     margin-bottom: 1rem;
+    overflow: visible !important;
+    border-radius: 12px;
   }
 
-  .admin-navbar::-webkit-scrollbar {
-    height: 4px;
+  .company-navbar-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.55rem;
   }
 
-  .admin-navbar::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 4px;
+  .company-search-container,
+  .admin-search-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    margin: 0 !important;
   }
 
-  .admin-navbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.3);
-    border-radius: 4px;
+  .company-search-input,
+  .admin-search-container input {
+    width: 100% !important;
+    padding: 0.65rem 2.3rem 0.65rem 2rem !important;
+    font-size: 0.85rem !important;
   }
 
-  .admin-navbar>div,
-  .admin-navbar>a,
-  .admin-navbar>button {
-    flex-shrink: 0;
+  .admin-navbar > div,
+  .admin-navbar > a,
+  .admin-navbar > button {
     margin: 0 !important;
   }
 
   .batch-info {
-    flex-shrink: 0;
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0.55rem 0.8rem;
   }
 
   .batch-label {
-    font-size: 0.8rem;
-  }
-
-  .admin-search-container {
-    flex-shrink: 0;
-    max-width: 180px;
-    margin: 0 !important;
-    margin-right: 0.5rem !important;
-  }
-
-  .admin-search-container input {
-    padding: 0.6rem 1rem 0.6rem 2rem;
-    font-size: 0.8rem;
-    width: 150px;
+    font-size: 0.82rem;
+    white-space: nowrap;
   }
 
   .admin-nav-button {
-    flex-shrink: 0;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.75rem;
+    flex: 1 1 calc(50% - 0.35rem);
+    justify-content: center;
+    padding: 0.6rem 0.75rem !important;
+    font-size: 0.8rem !important;
     margin: 0 !important;
     white-space: nowrap;
   }
@@ -1008,50 +1028,61 @@ button[title="Round Insights"]:hover {
   }
 
   .admin-nav-button.logout {
-    margin-left: auto;
+    margin-left: 0 !important;
+  }
+
+  /* Student Rounds Popup Mobile Toolbar */
+  .admin-export-container {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.65rem !important;
+    padding: 0.75rem 0.9rem !important;
+  }
+
+  .admin-export-container .admin-search-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+
+  .admin-export-actions {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+    justify-content: flex-start !important;
+  }
+
+  .admin-export-excel-button,
+  .admin-submit-student-button {
+    white-space: nowrap !important;
+    flex: 1 1 calc(50% - 0.35rem);
+    justify-content: center !important;
+    padding: 0.55rem 0.75rem !important;
+    font-size: 0.82rem !important;
+    min-height: 38px;
   }
 }
 
 @media (max-width: 480px) {
   .admin-navbar {
-    padding: 0.5rem;
-    gap: 0.4rem;
-    border-radius: 8px;
+    padding: 0.65rem !important;
+    gap: 0.5rem !important;
+    border-radius: 10px;
   }
 
   .batch-label {
-    font-size: 0.7rem;
-  }
-
-  .admin-search-container {
-    max-width: 140px;
-  }
-
-  .admin-search-container input {
-    padding: 0.5rem 0.8rem 0.5rem 1.8rem;
-    font-size: 0.75rem;
-    width: 120px;
+    font-size: 0.78rem;
   }
 
   .admin-search-container .admin-search-icon {
-    font-size: 0.9rem;
-    left: 8px;
+    font-size: 0.85rem;
+    left: 10px;
   }
 
   .admin-nav-button {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.7rem;
-    border-radius: 6px;
-    gap: 0.3rem;
-  }
-
-  .admin-nav-button .admin-nav-icon {
-    font-size: 0.8rem;
-  }
-
-  /* Hide text on very small screens, show only icons */
-  .admin-nav-button span {
-    display: none;
+    flex: 1 1 calc(50% - 0.3rem);
+    font-size: 0.76rem !important;
+    padding: 0.55rem 0.6rem !important;
   }
 }
 
